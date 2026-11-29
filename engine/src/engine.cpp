@@ -40,6 +40,14 @@ fs::path Engine::resolveProjectPath(const fs::path& relativePath) const {
     if (fs::exists(parentCandidate)) {
         return fs::weakly_canonical(parentCandidate);
     }
+    // Started from somewhere else (a shortcut, another folder): look next to the executable.
+    const std::string exeDir = Window::executableDirectory();
+    if (!exeDir.empty()) {
+        for (const fs::path& base : {fs::path(exeDir), fs::path(exeDir) / ".."}) {
+            const fs::path candidate = base / relativePath;
+            if (fs::exists(candidate)) return fs::weakly_canonical(candidate);
+        }
+    }
     return relativePath;
 }
 
@@ -179,6 +187,7 @@ bool Engine::initialize() {
 
     const fs::path resolvedResources = resolveProjectPath(m_config.resourcesPath);
     m_projectRoot = resolvedResources.parent_path();
+    if (!m_config.iconPath.empty()) m_window.setIconFromPng(resolveProjectPath(m_config.iconPath).string());
     m_resolvedScenePath = resolveProjectPath(m_config.scenePath);
 
     m_renderer = createOpenGLRenderer();

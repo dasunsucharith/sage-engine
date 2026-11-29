@@ -9,6 +9,7 @@ All notable changes to SAGE Engine. Each entry links to the knowledge-base artic
 - **Screenshots:** can now be saved as downscaled JPEG (`Renderer::captureScreenshotScaled`).
 
 ### Milestone 2 (in progress): menus, settings and rebindable controls
+- **Playable game executable:** `cmake --build build --target shardfall` builds `Shardfall.exe` (no console, own icon, starts the game directly, works from any folder, logs to `%APPDATA%\SAGE\shardfall\log.txt`, error box if it can't start). `python tools/package_game.py shardfall` packs a standalone folder + zip (~14 MB) with only the game's files, the VC++ runtime DLLs and licence notices. Any game can do the same with `sage_add_game(...)` and a `package.json`. See [`docs/packaging.md`](docs/packaging.md).
 - **Game menus with RmlUi 6.3 (MIT):** screens are RML/RCSS files (HTML/CSS-like) that hot-reload on save; Lua opens them and reads clicks with `gameui.events()`. See [`docs/game_ui.md`](docs/game_ui.md).
 - **Settings registry:** typed options (graphics, audio, controls, accessibility + each game's own) saved to `settings.json` in the user folder, with presets, live application (VSync, display mode, render distance, volume buses, UI scale, frame-rate limit) and command-line overrides that are never saved. Graphics settings act as upper limits on what games enable. See [`docs/settings_and_input.md`](docs/settings_and_input.md).
 - **Rebindable input actions:** games declare actions in `input.json`; `input.isActionDown("jump")`, rebinding with capture/cancel/conflicts, saved per player.

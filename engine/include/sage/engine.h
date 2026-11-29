@@ -43,6 +43,7 @@ struct EngineConfig {
     std::filesystem::path screenshotPath; // Optional: save a PNG of the 3D rendered frame on exit
     bool screenshotIncludesUi = false;     // --screenshot-ui: also draw the game UI (RmlUi) into it
     std::string gameId = "sage";       // Folder name for this game's settings (per-user data folder)
+    std::filesystem::path iconPath;    // Optional PNG window/taskbar icon
     std::filesystem::path settingsPath; // Optional: use this settings.json instead (--settings <file>)
     bool overrideCamera = false;
     Vec3 overrideCamPos{};

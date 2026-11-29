@@ -1,0 +1,37 @@
+{
+  "_comment": "What tools/package_game.py puts in the playable Shardfall folder/zip. Paths are relative to the project root. See docs/packaging.md.",
+  "title": "Shardfall",
+  "executable": "Shardfall",
+  "scene": "scenes/shardfall.json",
+  "include": [
+    "assets/textures/blocks",
+    "assets/models/shardfall",
+    "assets/audio/shardfall",
+    "assets/audio/survival/amb_forest_wind.mp3",
+    "assets/audio/survival/amb_birds.mp3",
+    "assets/audio/survival/amb_night_crickets.mp3",
+    "assets/audio/survival/CREDITS_AND_LICENSES.txt",
+    "assets/fonts"
+  ],
+  "readme": [
+    "Shardfall (working title) - a voxel survival adventure built on the open-source SAGE engine.",
+    "",
+    "HOW TO PLAY",
+    "  Double-click Shardfall.exe.",
+    "",
+    "CONTROLS (change them in Settings > Controls)",
+    "  Mouse ............ look around",
+    "  W A S D .......... move        Shift ... sprint      Space ... jump",
+    "  Left mouse ....... break blocks (hold)",
+    "  Right mouse ...... place the selected block",
+    "  1-9 / wheel ...... choose a block",
+    "  V ................ first / third person      F ... fly (Space up, Ctrl down)",
+    "  F3 ............... debug info                Esc . pause menu",
+    "",
+    "Settings and the log file are kept in %APPDATA%\\SAGE\\shardfall\\ (settings.json, log.txt).",
+    "If the game does not start, send log.txt with your report.",
+    "",
+    "Shardfall is an early preview (Milestone 2). Source code, docs and roadmap:",
+    "  https://github.com/dasunsucharith/sage-engine"
+  ]
+}

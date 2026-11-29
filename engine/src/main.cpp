@@ -1,7 +1,20 @@
+// The command-line entry point. Built twice:
+//  * sage.exe: the engine with every developer flag (--scene, --benchmark, --remote...).
+//  * Game executables such as Shardfall.exe (CMake sage_add_game): the same code with
+//    SAGE_GAME_ID defined. They start that game directly, have no console window, write
+//    their log to the player's data folder and show a message box if they can't start.
+//    Developer flags still work, e.g. Shardfall.exe --console --resolution 1920x1080.
+
 #include "sage/engine.h"
+#include "sage/platform/window.h"
 #include "sage/version.h"
 
 #include <charconv>
+#include <cstdio>
+#include <filesystem>
+#ifdef _WIN32
+#include <io.h>
+#endif
 #include <iostream>
 #include <string>
 #include <string_view>
@@ -32,6 +45,50 @@ int main(int argc, char* argv[]) {
     config.appName = std::string("SAGE Engine v") + sage::kEngineVersion;
     config.windowWidth = 1280;
     config.windowHeight = 720;
+
+#ifdef SAGE_GAME_ID
+    // ---- Game executable: start the game directly ----
+    config.scenePath = SAGE_GAME_SCENE;
+    config.onlyResource = SAGE_GAME_ID;
+    config.gameId = SAGE_GAME_ID;
+    config.appName = SAGE_GAME_TITLE;
+    config.iconPath = SAGE_GAME_ICON;
+    config.windowWidth = 1600;
+    config.windowHeight = 900;
+    // Work from the executable's folder, wherever the game was started from (shortcut,
+    // Start menu, another drive), so its resources/ and assets/ are always found.
+    {
+        const std::string exeDir = sage::Window::executableDirectory();
+        std::error_code ec;
+        if (!exeDir.empty() && std::filesystem::exists(std::filesystem::path(exeDir) / "resources", ec)) {
+            std::filesystem::current_path(exeDir, ec);
+        }
+    }
+    // There is no console window: write the log to a file the player can send for help.
+    bool keepConsole = false;
+    for (int i = 1; i < argc; ++i) keepConsole |= std::string_view(argv[i]) == "--console";
+    std::string logPath;
+    if (!keepConsole) {
+        const std::string dataDir = sage::Window::userDataDirectory(SAGE_GAME_ID);
+        logPath = (dataDir.empty() ? std::string() : dataDir) + "log.txt";
+#ifdef _WIN32
+        FILE* redirected = nullptr;
+        const bool opened = freopen_s(&redirected, logPath.c_str(), "w", stdout) == 0;
+#else
+        const bool opened = std::freopen(logPath.c_str(), "w", stdout) != nullptr;
+#endif
+        if (opened) {
+            std::setvbuf(stdout, nullptr, _IONBF, 0); // Nothing lost if the game crashes
+#ifdef _WIN32
+            _dup2(_fileno(stdout), _fileno(stderr));
+#else
+            std::freopen(logPath.c_str(), "a", stderr);
+#endif
+        } else {
+            logPath.clear();
+        }
+    }
+#endif
 
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg(argv[i]);
@@ -69,6 +126,8 @@ int main(int argc, char* argv[]) {
             config.appName = std::string("Shardfall (SAGE Engine v") + sage::kEngineVersion + ")";
         } else if (arg == "--settings" && i + 1 < argc) {
             config.settingsPath = argv[++i]; // Use this settings.json (tests, portable installs)
+        } else if (arg == "--console") {
+            // Game executables: keep log output in the console instead of log.txt
         } else if (arg == "--mute") {
             config.silentAudio = true;
         } else if (arg == "--no-vsync") {
@@ -121,5 +180,13 @@ int main(int argc, char* argv[]) {
     }
 
     sage::Engine engine(config);
-    return engine.run();
+    const int result = engine.run();
+#ifdef SAGE_GAME_ID
+    if (result != 0) {
+        sage::Window::showErrorBox(std::string(SAGE_GAME_TITLE) + " could not start",
+                                   "Something went wrong while starting the game.\n\nDetails are in the log file:\n" +
+                                       (logPath.empty() ? std::string("(no log file; run with --console)") : logPath));
+    }
+#endif
+    return result;
 }

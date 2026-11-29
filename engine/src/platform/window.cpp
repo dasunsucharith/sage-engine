@@ -4,6 +4,14 @@
 
 #include <SDL3/SDL.h>
 
+#ifdef _MSC_VER
+#pragma warning(push, 0)
+#endif
+#include <stb_image.h> // Implementation lives in gl_renderer.cpp
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
+
 #include <iostream>
 
 namespace sage {
@@ -219,6 +227,27 @@ void Window::swapBuffers() {
     if (m_window) {
         SDL_GL_SwapWindow(m_window);
     }
+}
+
+std::string Window::executableDirectory() {
+    const char* base = SDL_GetBasePath(); // Owned by SDL in SDL3
+    return base ? std::string(base) : std::string();
+}
+
+void Window::showErrorBox(const std::string& title, const std::string& message) {
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title.c_str(), message.c_str(), nullptr);
+}
+
+bool Window::setIconFromPng(const std::string& pngPath) {
+    if (!m_window) return false;
+    int w = 0, h = 0, n = 0;
+    unsigned char* px = stbi_load(pngPath.c_str(), &w, &h, &n, 4);
+    if (!px) return false;
+    SDL_Surface* surface = SDL_CreateSurfaceFrom(w, h, SDL_PIXELFORMAT_RGBA32, px, w * 4);
+    const bool ok = surface && SDL_SetWindowIcon(m_window, surface);
+    if (surface) SDL_DestroySurface(surface);
+    stbi_image_free(px);
+    return ok;
 }
 
 std::string Window::userDataDirectory(const std::string& app) {

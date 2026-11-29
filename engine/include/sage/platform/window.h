@@ -64,6 +64,12 @@ public:
     // Per-user writable folder for settings and saves, e.g. %APPDATA%/SAGE/<app>/ on Windows.
     // Empty if the platform can't provide one.
     static std::string userDataDirectory(const std::string& app);
+    // Folder containing the running executable (with a trailing separator), or "".
+    static std::string executableDirectory();
+    // A native message box, for errors when there is no console (packaged games).
+    static void showErrorBox(const std::string& title, const std::string& message);
+    // Sets the window/taskbar icon from a PNG file. Returns false if it can't be loaded.
+    bool setIconFromPng(const std::string& pngPath);
     static void* getGLProcAddress(const char* procName);
 
 private:

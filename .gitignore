@@ -50,3 +50,10 @@ assets/models/Campfire_Tripod_GameR.glb
 assets/models/GameReady_Deer.glb
 assets/models/GameReady_Scavenger_W.glb
 assets/models/Survivalist_Character.glb
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Packaged game builds (python tools/package_game.py)
+dist/

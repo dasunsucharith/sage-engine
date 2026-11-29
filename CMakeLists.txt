@@ -293,6 +293,38 @@ else()
 endif()
 
 # ------------------------------------------------------------------------------
+# Game executables (docs/packaging.md): the same main.cpp, built to start one game
+# directly, without a console window and with the game's icon. Package with
+#   python tools/package_game.py shardfall
+# ------------------------------------------------------------------------------
+function(sage_add_game target game_id title scene icon_ico icon_png)
+    add_executable(${target} engine/src/main.cpp)
+    target_link_libraries(${target} PRIVATE sage_core)
+    target_compile_definitions(${target} PRIVATE
+        SAGE_GAME_ID="${game_id}"
+        SAGE_GAME_TITLE="${title}"
+        SAGE_GAME_SCENE="${scene}"
+        SAGE_GAME_ICON="${icon_png}")
+    set_target_properties(${target} PROPERTIES OUTPUT_NAME "${title}")
+    if(WIN32)
+        # Embed the .ico so Explorer, the taskbar and shortcuts show the game's icon.
+        set(rc_file "${CMAKE_CURRENT_BINARY_DIR}/${target}_icon.rc")
+        file(WRITE "${rc_file}" "1 ICON \"${CMAKE_CURRENT_SOURCE_DIR}/${icon_ico}\"\n")
+        target_sources(${target} PRIVATE "${rc_file}")
+    endif()
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4 /utf-8)
+        # A windowed app: no console, but keep the standard main() entry point.
+        target_link_options(${target} PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+endfunction()
+
+sage_add_game(shardfall shardfall "Shardfall" scenes/shardfall.json
+    resources/shardfall/icon/shardfall.ico resources/shardfall/icon/shardfall.png)
+
+# ------------------------------------------------------------------------------
 # Automated tests (doctest + CTest). Headless: no window or GPU needed, so they
 # also run on CI servers. Build & run:  cmake --build build --target sage_tests
 #                                        ctest --test-dir build --output-on-failure
