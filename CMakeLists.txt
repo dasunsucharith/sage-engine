@@ -172,9 +172,17 @@ add_library(sage_core STATIC
     engine/src/renderer/gl_shaders.cpp
     engine/src/renderer/gl_model.cpp
     engine/src/renderer/gl_animation.cpp
+    engine/src/renderer/gl_voxel.cpp
     engine/src/scripting/lua_engine.cpp
+    engine/src/scripting/lua_voxel_api.cpp
     engine/src/world/scene_loader.cpp
     engine/src/world/world.cpp
+    engine/src/core/job_system.cpp
+    engine/src/voxel/block_registry.cpp
+    engine/src/voxel/chunk.cpp
+    engine/src/voxel/chunk_mesher.cpp
+    engine/src/voxel/voxel_generator.cpp
+    engine/src/voxel/voxel_world.cpp
 )
 
 target_include_directories(sage_core
@@ -268,6 +276,10 @@ if(SAGE_BUILD_TESTS)
         tests/test_terrain.cpp
         tests/test_lua_sandbox.cpp
         tests/test_determinism.cpp
+        tests/test_voxel_storage.cpp
+        tests/test_voxel_mesher.cpp
+        tests/test_voxel_world.cpp
+        tests/test_input_ticks.cpp
     )
     target_include_directories(sage_tests SYSTEM PRIVATE ${doctest_SOURCE_DIR}) # SYSTEM: no warnings from doctest itself
     target_include_directories(sage_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)

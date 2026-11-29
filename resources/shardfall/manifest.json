@@ -1,0 +1,12 @@
+{
+  "name": "shardfall",
+  "version": "0.1.0",
+  "author": "SAGE contributors",
+  "enabled": false,
+  "description": "Shardfall (working title), Milestone 1 voxel test world: walk, jump, fly, break and place beveled 0.5 m blocks with a switchable first/third-person camera. Run with: sage.exe --shardfall. See docs/shardfall/game-design.md.",
+  "scripts": [
+    "player.lua",
+    "sounds.lua",
+    "main.lua"
+  ]
+}

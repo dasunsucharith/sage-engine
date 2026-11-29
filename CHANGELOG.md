@@ -8,6 +8,18 @@ All notable changes to SAGE Engine. Each entry links to the knowledge-base artic
 - **MCP bridge:** AI assistants (Claude Code, Claude Desktop, any MCP client) can work with a *running* game: list and inspect entities, spawn (with `snap_to_ground`), move, hide or destroy them, steer the camera, take screenshots they can see (from any viewpoint, without moving the game camera), read the engine log, check live performance, run sandboxed Lua and hot-reload. Start the game with `--remote` (localhost only), or let the assistant call `launch_game`. A zero-dependency Python MCP server (`tools/sage_mcp/server.py`) is registered in `.mcp.json`. See [`docs/mcp.md`](docs/mcp.md) and [KB 032](docs/knowledge-base/032-mcp-bridge.md).
 - **Screenshots:** can now be saved as downscaled JPEG (`Renderer::captureScreenshotScaled`).
 
+### Voxel worlds & Shardfall Milestone 1
+- **Voxel engine:** 0.5 m blocks in 32³ palette-compressed chunks, generated and greedy-meshed (with per-vertex ambient occlusion) on a new worker-thread **job system**, streamed nearest-first around the camera, one draw call per chunk, frustum-culled and shadow-casting. Blocks get rounded **beveled edges** in the shader. Block types are JSON, textures are PNGs in one texture array, and the world is configured by a `"voxel"` scene block. See [`docs/voxels.md`](docs/voxels.md), [KB 033](docs/knowledge-base/033-job-system-and-greedy-meshing.md) and [KB 034](docs/knowledge-base/034-voxel-rendering-and-shader-bevels.md).
+- **Multiplayer-ready block changes:** gameplay sends break/place **requests**, which the simulation validates (loaded, in reach, not inside the player) and reports as events ([ADR 0003](docs/adr/0003-integrated-server-architecture.md)).
+- **New Lua APIs:** `voxel.*` (blocks, raycast, `moveBox` collision with automatic step-up, requests/events, stats), `input.wasMousePressed`, `input.getMouseWheel`, `input.setMouseLocked`/`isMouseLocked`, digit keys `"0"`–`"9"`, `ui.beginOverlay`, `ui.drawText`, `ui.measureText`, `camera.setClipPlanes`.
+- **Shardfall M1 (`sage.exe --shardfall`):** a hills/trees test world, walking, sprinting, jumping, flying, break/place with a hotbar, switchable first/third-person camera, a **voxel hero** with 6 animation clips and a **first-person arm** (`tools/build_voxel_character.py`), and 95 synthesized **material sound effects** for breaking, placing, footsteps, jumps, landings and UI (`tools/generate_voxel_sounds.py`, CC0), plus ambience.
+- **Shader `#include`:** shared GLSL in `*.glsl` files, with correct file/line numbers in errors. Lighting is now one shared `lighting.glsl` (no visible change: verified by screenshot diff).
+- **MCP:** `run_lua` accepts `resource` to run inside a game script's environment.
+- **Fix: input between ticks.** `onTick` runs at 60 Hz, but key presses, clicks and mouse motion were tracked per frame, so above 60 FPS some never reached scripts. They are now collected per tick. Mouse-look in existing games (e.g. Echo Island's right-drag camera) may feel faster at high frame rates, because no motion is dropped any more.
+
+### Design & planning
+- **Shardfall design + roadmap:** the flagship voxel survival game is documented before any code: a [game design document](docs/shardfall/game-design.md), a joint engine + game [roadmap](docs/roadmap.md) (M1 voxel core to M8 multiplayer), and [Architecture Decision Records](docs/adr/README.md) explaining each major technical choice.
+
 ## v1.7.0 — Foundations: Measurement, Correctness & Hot-Reloadable Everything
 
 v1.7 is a foundation release. It makes the engine measurable, safer, faster where measured, and easier to build games on. There are no changes to existing Lua scripts or scenes.

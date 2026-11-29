@@ -60,6 +60,11 @@ int main(int argc, char* argv[]) {
             config.scenePath = "scenes/survival_island.json";
             config.onlyResource = "survival_game";
             config.appName = std::string("Wild Frontier: Echo Island (SAGE Engine v") + sage::kEngineVersion + ")";
+        } else if (arg == "--shardfall") {
+            // Shardfall (working title): the voxel game developed alongside the engine.
+            config.scenePath = "scenes/shardfall.json";
+            config.onlyResource = "shardfall";
+            config.appName = std::string("Shardfall (SAGE Engine v") + sage::kEngineVersion + ")";
         } else if (arg == "--mute") {
             config.silentAudio = true;
         } else if (arg == "--no-vsync") {

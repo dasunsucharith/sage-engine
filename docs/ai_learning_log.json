@@ -148,6 +148,36 @@
       "version": "1.7.0+",
       "domain": "MCP Bridge",
       "lesson": "Split AI integration into (1) a tiny protocol-agnostic engine port: localhost-only TCP, newline-delimited JSON, non-blocking sockets polled once per frame on the main thread, so there are no threads or locks and commands never race with rendering/physics/Lua, and (2) a separate MCP server. The MCP stdio protocol (JSON-RPC: initialize / tools/list / tools/call, notifications without replies, tool failures as isError results rather than protocol errors) fits in ~350 lines of standard-library Python, so users need no pip install. Verify compliance with the OFFICIAL client SDK in a throwaway venv: it negotiated protocol 2025-06-18 and exercised every tool, including image content. Note that SDK 2.x uses snake_case attributes (server_info, is_error, mime_type). Return screenshots as downscaled JPEG (16-38 KB instead of MB-sized PNGs), and let screenshot take its own camera without touching the game camera, suppressing render interpolation for that one render. Tee std::cout/cerr into a ring buffer (with a lock: other threads log too) so AI agents can read errors. Reuse the Lua sandbox and watchdog for run_lua, so a runaway snippet returns an error after 1 s and the game keeps responding."
+    },
+    {
+      "id": "L025",
+      "version": "1.7.0+ (M1)",
+      "domain": "Input / fixed timestep",
+      "lesson": "Gameplay that runs in a fixed 60 Hz tick must not read per-FRAME input edges. At 144 FPS most frames run no tick, so wasKeyPressed and mouse deltas that happened in those frames were silently lost (missed clicks, frame-rate-dependent mouse-look speed). Latch presses/releases/clicks and accumulate mouse/wheel motion in InputState until the engine calls endTick() after each tick; keep the per-frame versions for engine hotkeys. Covered by tests/test_input_ticks.cpp."
+    },
+    {
+      "id": "L026",
+      "version": "1.7.0+ (M1)",
+      "domain": "Background jobs",
+      "lesson": "An 'is loading finished?' check must include results waiting in completion queues, not only running jobs: VoxelWorld::finishLoading first returned with every mesh still queued (with inline jobs, nothing was ever meshed). Also give background jobs COPIES of their input (padded 34^3 block copy) and make the owner wait for its in-flight jobs in its destructor; then no locks are needed around chunk data."
+    },
+    {
+      "id": "L027",
+      "version": "1.7.0+ (M1)",
+      "domain": "Voxel meshing performance",
+      "lesson": "Greedy mesher went 2.3 -> 0.6 ms/chunk (identical quad count) by precomputing a flat opacity byte array for the padded chunk and reading the 12 AO neighbours with index strides instead of per-sample registry lookups through lambdas. Measure per-chunk times in the job itself and report them in telemetry (voxels.avgMeshMsPerChunk)."
+    },
+    {
+      "id": "L028",
+      "version": "1.7.0+ (M1)",
+      "domain": "Debugging visuals",
+      "lesson": "Before 'fixing' a rendering artefact, identify what the pixel actually is: triangle-shaped 'holes' on voxel terraces were legit step faces of a diagonal zig-zag contour. Projecting the pixel into a ray and calling voxel.raycast over the MCP bridge settled it in one call; a winding-invariant test was added anyway."
+    },
+    {
+      "id": "L029",
+      "version": "1.7.0+ (M1)",
+      "domain": "Procedural assets",
+      "lesson": "Code-built assets are reviewable and moddable: the voxel hero (node-per-limb glTF with rotation keyframes, no skin) and 95 material sounds (FFT-filtered noise grains for crunchy materials, click + decaying modes for stone/wood, inharmonic partials for crystal) are each one Python script. Check sounds you cannot hear with per-40 ms RMS envelopes and spectrograms; check models with a line-up preview scene from front and back."
     }
   ],
   "aaaRoadmapToSurpassRAGE": [
@@ -268,12 +298,36 @@
       "buildConfig": "Release",
       "method": "sage.exe --benchmark 600 (120 warm-up frames excluded, 600 measured, VSync off, audio muted, 1280x720), 2 runs per scene",
       "stuntCity": {
-        "run1": {"meanFrameMs": 2.46, "p50FrameMs": 2.29, "p95FrameMs": 4.33, "p99FrameMs": 5.07, "maxFrameMs": 6.15},
-        "run2": {"meanFrameMs": 2.55, "p50FrameMs": 2.42, "p95FrameMs": 4.24, "p99FrameMs": 5.55, "maxFrameMs": 9.09}
+        "run1": {
+          "meanFrameMs": 2.46,
+          "p50FrameMs": 2.29,
+          "p95FrameMs": 4.33,
+          "p99FrameMs": 5.07,
+          "maxFrameMs": 6.15
+        },
+        "run2": {
+          "meanFrameMs": 2.55,
+          "p50FrameMs": 2.42,
+          "p95FrameMs": 4.24,
+          "p99FrameMs": 5.55,
+          "maxFrameMs": 9.09
+        }
       },
       "echoIslandSurvival": {
-        "run1": {"meanFrameMs": 2.11, "p50FrameMs": 1.93, "p95FrameMs": 3.38, "p99FrameMs": 4.51, "maxFrameMs": 6.21},
-        "run2": {"meanFrameMs": 3.13, "p50FrameMs": 2.59, "p95FrameMs": 6.25, "p99FrameMs": 10.82, "maxFrameMs": 25.65}
+        "run1": {
+          "meanFrameMs": 2.11,
+          "p50FrameMs": 1.93,
+          "p95FrameMs": 3.38,
+          "p99FrameMs": 4.51,
+          "maxFrameMs": 6.21
+        },
+        "run2": {
+          "meanFrameMs": 3.13,
+          "p50FrameMs": 2.59,
+          "p95FrameMs": 6.25,
+          "p99FrameMs": 10.82,
+          "maxFrameMs": 25.65
+        }
       },
       "note": "Use THIS as the baseline for future comparisons, not the coldStart12FrameAvgMs fields above. CPU wall-clock frame time only (no GPU timer queries yet)."
     },
@@ -282,10 +336,90 @@
       "gpu": "NVIDIA GeForce RTX 5050 Laptop GPU",
       "buildConfig": "Release",
       "method": "sage.exe --benchmark 1200 (120 warm-up, VSync off, 1280x720). Echo Island: median of 6 runs in rotated order against two older builds. Stunt City: 3 runs.",
-      "stuntCity": {"p50FrameMs": [2.60, 3.09, 2.54], "p95FrameMs": [6.37, 6.31, 5.24], "p99FrameMs": [9.03, 8.15, 6.82], "gpuTotalP50Ms": [1.49, 1.51, 1.58]},
-      "echoIslandSurvival": {"p50FrameMsMedian": 2.56, "p50FrameMsRange": [2.15, 2.99], "gpuTotalP50MsMedian": 1.15, "renderSubmitMsMedian": 1.06},
-      "sameSessionComparison": {"d6589f7_entityHandles": {"p50Median": 2.38, "gpuMedian": 1.16}, "c952f5c_rendererSplit": {"p50Median": 2.31, "gpuMedian": 1.17}},
+      "stuntCity": {
+        "p50FrameMs": [
+          2.6,
+          3.09,
+          2.54
+        ],
+        "p95FrameMs": [
+          6.37,
+          6.31,
+          5.24
+        ],
+        "p99FrameMs": [
+          9.03,
+          8.15,
+          6.82
+        ],
+        "gpuTotalP50Ms": [
+          1.49,
+          1.51,
+          1.58
+        ]
+      },
+      "echoIslandSurvival": {
+        "p50FrameMsMedian": 2.56,
+        "p50FrameMsRange": [
+          2.15,
+          2.99
+        ],
+        "gpuTotalP50MsMedian": 1.15,
+        "renderSubmitMsMedian": 1.06
+      },
+      "sameSessionComparison": {
+        "d6589f7_entityHandles": {
+          "p50Median": 2.38,
+          "gpuMedian": 1.16
+        },
+        "c952f5c_rendererSplit": {
+          "p50Median": 2.31,
+          "gpuMedian": 1.17
+        }
+      },
       "note": "Machine noise was high this session (single-run p50 spread up to 1.3 ms). A first 3-run A/B suggested a 0.9 ms regression, but the new build always ran second; rotated-order medians showed no real difference (GPU identical, the v1.7 engine code is identical to c952f5c). Compare future versions with rotated-order medians and GPU/renderSubmit times, not single runs."
+    },
+    {
+      "version": "1.7.0+ M1 voxel core",
+      "gpu": "NVIDIA GeForce RTX 5050 Laptop GPU",
+      "buildConfig": "Release",
+      "method": "sage.exe --shardfall --benchmark 900 --resolution 1920x1080 --cam -1.5 23.2 -6 3 22 2, 2 runs each",
+      "terrainOnly": {
+        "p50FrameMs": [
+          1.97,
+          2.0
+        ],
+        "p95FrameMs": [
+          3.45,
+          3.55
+        ],
+        "meshMsPerChunk": [
+          0.66,
+          0.59
+        ]
+      },
+      "withHeroArmAndSounds": {
+        "p50FrameMs": [
+          1.97,
+          2.04
+        ],
+        "p95FrameMs": [
+          4.02,
+          3.97
+        ],
+        "p99FrameMs": [
+          5.05,
+          4.98
+        ]
+      },
+      "voxelGpuPassMs": 0.42,
+      "loadedChunks": 2637,
+      "quads": 143754,
+      "initialLoadMs": [
+        275,
+        270
+      ],
+      "workerThreads": 11
     }
   ]
 }

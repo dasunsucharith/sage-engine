@@ -1,6 +1,7 @@
 #include "sage/world/scene_loader.h"
 
 #include "sage/physics/physics_world.h"
+#include "sage/voxel/voxel_world.h"
 #include "sage/world/world.h"
 
 #include <nlohmann/json.hpp>
@@ -456,6 +457,94 @@ Color3 readColor3(const nlohmann::json& obj, const char* key, Color3 fallback) {
     };
 }
 
+// ---------------------------------------------------------------------------
+// Voxel world ("voxel" block, see docs/voxels.md)
+// ---------------------------------------------------------------------------
+// Builds the block registry, generator and VoxelWorld from the scene JSON. If the settings
+// are unchanged since the last load (a hot reload), the existing world is kept, so edits
+// made while playing survive script and scene reloads.
+void loadVoxelBlock(const nlohmann::json& v, const std::filesystem::path& scenePath, World& world) {
+    const std::string configKey = scenePath.string() + "|" + v.dump();
+    if (world.voxels() && world.voxelConfigKey() == configKey) {
+        return; // Same settings: keep the running world
+    }
+    const std::string where = "[SAGE][Voxel] " + scenePath.string() + ": voxel";
+    const auto fail = [&](const std::string& msg) {
+        std::cerr << where << msg << " (voxel world disabled)\n";
+        world.setVoxelWorld(nullptr, {});
+    };
+    if (v.contains("enabled") && v["enabled"].is_boolean() && !v["enabled"].get<bool>()) {
+        world.setVoxelWorld(nullptr, {});
+        return;
+    }
+    const std::string blocksRel = v.value("blocks", std::string());
+    if (blocksRel.empty()) return fail(".blocks: missing (folder of block JSON files, e.g. \"resources/my_game/blocks\")");
+    const std::filesystem::path blocksDir = resolveSceneAsset(scenePath, blocksRel);
+    if (blocksDir.empty()) return fail(".blocks: folder not found: \"" + blocksRel + "\"");
+    auto registry = std::make_shared<BlockRegistry>();
+    std::string error;
+    if (!registry->loadDirectory(blocksDir, error)) return fail(".blocks: " + error);
+
+    VoxelWorldConfig cfg;
+    const auto readInt = [&](const char* key, int& out, int lo, int hi) {
+        if (v.contains(key) && v[key].is_number_integer()) out = std::clamp(v[key].get<int>(), lo, hi);
+    };
+    readInt("viewDistance", cfg.viewDistance, 1, 48);
+    readInt("minChunkY", cfg.minChunkY, -64, 64);
+    readInt("maxChunkY", cfg.maxChunkY, -64, 64);
+    if (v.contains("maxReach") && v["maxReach"].is_number()) cfg.maxReach = std::clamp(v["maxReach"].get<float>(), 1.0f, 64.0f);
+    const std::string texRel = v.value("textures", std::string("assets/textures/blocks"));
+    const std::filesystem::path texDir = resolveSceneAsset(scenePath, texRel);
+    if (texDir.empty()) {
+        std::cerr << where << ".textures: folder not found: \"" << texRel << "\" (blocks will use flat colours)\n";
+    } else {
+        cfg.textureDirectory = std::filesystem::absolute(texDir).string();
+    }
+
+    std::unique_ptr<VoxelGenerator> generator;
+    const nlohmann::json gen = v.contains("generator") && v["generator"].is_object() ? v["generator"] : nlohmann::json::object();
+    const std::string type = gen.value("type", std::string("hills"));
+    if (type == "hills") {
+        HillsGeneratorSettings hs;
+        if (gen.contains("seed") && gen["seed"].is_number_integer()) hs.seed = static_cast<std::uint32_t>(gen["seed"].get<std::int64_t>());
+        const auto readF = [&](const char* key, float& out) {
+            if (gen.contains(key) && gen[key].is_number()) out = gen[key].get<float>();
+        };
+        readF("baseHeight", hs.baseHeight);
+        readF("hillHeight", hs.hillHeight);
+        readF("hillScale", hs.hillScale);
+        readF("mountainHeight", hs.mountainHeight);
+        readF("waterLevel", hs.waterLevel);
+        readF("snowHeight", hs.snowHeight);
+        readF("treeDensity", hs.treeDensity);
+        hs.hillScale = std::max(hs.hillScale, 4.0f);
+        if (gen.contains("blocks") && gen["blocks"].is_object()) {
+            const auto& b = gen["blocks"];
+            hs.surfaceBlock = b.value("surface", hs.surfaceBlock);
+            hs.soilBlock = b.value("soil", hs.soilBlock);
+            hs.stoneBlock = b.value("stone", hs.stoneBlock);
+            hs.sandBlock = b.value("sand", hs.sandBlock);
+            hs.snowBlock = b.value("snow", hs.snowBlock);
+            hs.logBlock = b.value("log", hs.logBlock);
+            hs.leavesBlock = b.value("leaves", hs.leavesBlock);
+        }
+        generator = createHillsGenerator(hs, *registry, error);
+    } else if (type == "flat") {
+        generator = createFlatGenerator(gen.value("height", 8), *registry, error);
+    } else {
+        return fail(".generator.type: unknown generator \"" + type + "\" (use \"hills\" or \"flat\")");
+    }
+    if (!generator) return fail(".generator: " + error);
+
+    const std::size_t blockCount = registry->size() - 1;
+    const std::size_t textureCount = registry->textureNames().size();
+    world.setVoxelWorld(std::make_unique<VoxelWorld>(std::move(registry), std::move(generator), cfg, world.jobSystem()),
+                        configKey);
+    std::cout << "[SAGE][Voxel] Voxel world ready: " << blockCount << " block types, " << textureCount
+              << " textures, view distance " << cfg.viewDistance << " chunks (" << cfg.viewDistance * 16 << " m), generator '"
+              << type << "'\n";
+}
+
 } // namespace
 
 bool SceneLoader::loadFromFile(const std::filesystem::path& scenePath, World& world, PhysicsWorld* physics) {
@@ -497,6 +586,12 @@ bool SceneLoader::loadFromFile(const std::filesystem::path& scenePath, World& wo
             world.terrain().enabled = false;
             world.terrain().revision = rev + 1;
         }
+    }
+
+    if (root.contains("voxel") && root["voxel"].is_object()) {
+        loadVoxelBlock(root["voxel"], scenePath, world);
+    } else if (world.voxels()) {
+        world.setVoxelWorld(nullptr, {}); // The new scene has no voxel world
     }
 
     if (root.contains("sky") && root["sky"].is_object()) {

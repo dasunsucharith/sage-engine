@@ -32,6 +32,8 @@ This folder is the **engineering brain** of SAGE Engine. Every time we study a g
 | [024](024-gpu-pass-timing.md) | Non-Blocking GPU Timer Queries per Render Pass | Foundation Fix (post-`v1.6.0`) |
 | [025](025-cpu-frame-timing.md) | CPU Frame Sections, Per-Pass Submission Cost & Why SAGE Is Actually GPU/Driver-Bound | Foundation Fix (post-`v1.6.0`) |
 | [027](027-opaque-pass-draw-order.md) | Opaque Pass: Pixel-Bound Diagnosis, Terrain-Last & Front-to-Back Draw Order (Same Image, -8 to -15% GPU) | Foundation Fix (post-`v1.6.0`) |
+| [034](034-voxel-rendering-and-shader-bevels.md) | Voxel Rendering: Shader Bevels from World Position, Texture Arrays, Shader `#include`, Skinless Voxel Characters & Synthesized Material Sounds | Milestone M1 (post-`v1.7.0`) |
+| [033](033-job-system-and-greedy-meshing.md) | Job System, Palette Chunks, Streaming Order & Greedy Meshing with AO (3.7x Faster Mesher) | Milestone M1 (post-`v1.7.0`) |
 | [032](032-mcp-bridge.md) | MCP Bridge: Localhost Remote Control in the Engine + a Dependency-Free MCP Server (Screenshots, Logs, Lua, Spawning) | Feature (post-`v1.7.0`) |
 | [031](031-automated-tests-and-ci.md) | Automated Headless Test Suite (doctest/CTest), Mutation-Checked, Plus GitHub Actions CI | Foundation (post-`v1.6.0`) |
 | [030](030-renderer-split-and-shader-hot-reload.md) | Renderer Split into Modules & GLSL Shaders as Files with Safe Hot-Reload | Foundation (post-`v1.6.0`) |

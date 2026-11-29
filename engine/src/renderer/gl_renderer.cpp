@@ -5,6 +5,8 @@
 #include "renderer/gl_animation.h"
 #include "renderer/gl_model.h"
 #include "renderer/gl_profiler.h"
+#include "renderer/gl_voxel.h"
+#include "sage/voxel/voxel_world.h"
 #include "sage/world/world.h"
 
 #include <glm/glm.hpp>
@@ -152,6 +154,8 @@ public:
             {&m_bloomExtractProgram, "BloomExtract", "fullscreen.vert", "bloom_extract.frag"},
             {&m_bloomBlurProgram, "BloomBlur", "fullscreen.vert", "bloom_blur.frag"},
             {&m_compositeProgram, "HDRComposite", "fullscreen.vert", "composite.frag"},
+            {&m_voxel.program(), "VoxelPass", "voxel.vert", "voxel.frag"},
+            {&m_voxel.shadowProgram(), "VoxelShadowPass", "voxel_shadow.vert", "shadow.frag"},
         };
     }
 
@@ -327,6 +331,7 @@ public:
         m_compTexelSize = gl::getUniformLocation(m_compositeProgram, "uTexelSize");
         m_compNearPlane = gl::getUniformLocation(m_compositeProgram, "uNearPlane");
         m_compFarPlane = gl::getUniformLocation(m_compositeProgram, "uFarPlane");
+        m_voxel.fetchUniformLocations();
 
     }
 
@@ -441,6 +446,9 @@ public:
         delProg(m_bloomExtractProgram);
         delProg(m_bloomBlurProgram);
         delProg(m_compositeProgram);
+        m_voxel.shutdown();
+        delProg(m_voxel.program());
+        delProg(m_voxel.shadowProgram());
         m_pipelineWarmed = false;
         m_initialized = false;
     }
@@ -678,6 +686,11 @@ public:
                     gl::bindVertexArray(m_terrainMesh.vao);
                     glDrawElements(GL_TRIANGLES, m_terrainMesh.indexCount, GL_UNSIGNED_INT, nullptr);
                     ++m_lastDrawCalls;
+                }
+                // Voxel chunks cast shadows too (own program; switch back afterwards).
+                if (!m_voxel.empty()) {
+                    m_lastDrawCalls += static_cast<std::size_t>(m_voxel.drawShadowCascade(lvp, lightView, radius, kShadowNear, farDist));
+                    gl::useProgram(m_shadowProgram);
                 }
 
                 m_instBatchesScratch.clear();
@@ -962,9 +975,48 @@ public:
         gl::uniform1i(m_uLightTilesEnabled, useLightTiles ? 1 : 0);
 
         m_waterEntitiesScratch.clear();
+        m_lastCulledCount = 0;
+
+        if (!m_voxel.empty()) {
+            m_gpuProfiler.begin("opaqueVoxels");
+            render::VoxelLightingFrame vf;
+            vf.viewProj = viewProj;
+            vf.cameraPos = camPos;
+            vf.sunDir = glm::vec3(sky.sunDirection.x, sky.sunDirection.y, sky.sunDirection.z);
+            vf.sunColor = glm::vec3(sky.sunColor.r, sky.sunColor.g, sky.sunColor.b);
+            vf.skyZenith = glm::vec3(sky.skyZenithColor.r, sky.skyZenithColor.g, sky.skyZenithColor.b);
+            vf.skyHorizon = glm::vec3(sky.skyHorizonColor.r, sky.skyHorizonColor.g, sky.skyHorizonColor.b);
+            vf.groundAmbient = glm::vec3(sky.groundAmbientColor.r, sky.groundAmbientColor.g, sky.groundAmbientColor.b);
+            vf.ambientIntensity = sky.ambientIntensity;
+            vf.fogStart = sky.fogStart;
+            vf.fogEnd = sky.fogEnd;
+            vf.time = timeSeconds;
+            vf.wetness = sky.wetness;
+            vf.cloudShadows = sky.cloudShadowsEnabled;
+            vf.shadows = useShadows;
+            vf.lightViewProj[0] = lightViewProj;
+            vf.lightViewProj[1] = lightViewProjMid;
+            vf.lightViewProj[2] = lightViewProjFar;
+            vf.shadowTexelSize = 1.0f / static_cast<float>(kShadowMapSize);
+            vf.pointLightCount = lightCount;
+            vf.pointLightPosRadius = lightPosRad;
+            vf.pointLightColorIntensity = lightColInt;
+            vf.lightTiles = useLightTiles;
+            vf.lightTileUnit = kLightTileTextureUnit;
+            vf.lightTileSize = kLightTileSize;
+            vf.lightTilesY = m_lightTilesY;
+            vf.lightSlices = kLightSlices;
+            vf.cameraForward = glm::normalize(camTarget - camPos);
+            vf.clusterNear = std::max(cam.nearPlane, 0.05f);
+            vf.clusterLogScale = static_cast<float>(kLightSlices) /
+                                 std::log(std::max(cam.farPlane, vf.clusterNear * 2.0f) / vf.clusterNear);
+            int voxelCulled = 0;
+            m_lastDrawCalls += static_cast<std::size_t>(m_voxel.drawOpaque(vf, frustumPlanes, voxelCulled));
+            m_lastCulledCount += static_cast<std::size_t>(voxelCulled);
+            gl::useProgram(m_litProgram);
+        }
 
         m_gpuProfiler.begin("opaqueEntities");
-        m_lastCulledCount = 0;
         m_instBatchesScratch.clear();
 
         // Draw order for early-Z: solid entities FRONT-TO-BACK so near objects hide far ones
@@ -1367,6 +1419,11 @@ public:
     }
 
     void endFrame() override {}
+
+    void syncVoxels(const VoxelWorld* voxels, std::vector<ChunkMeshUpdate>& updates) override {
+        if (m_initialized) m_voxel.sync(voxels, updates);
+    }
+    void setVoxelBevelStrength(float strength) override { m_voxel.setBevelStrength(std::clamp(strength, 0.0f, 2.0f)); }
 
     bool captureScreenshot(const std::filesystem::path& outputPath) const override {
         return captureScreenshotScaled(outputPath, 0);
@@ -2405,6 +2462,7 @@ private:
     GLint m_skyZenith = -1, m_skyHorizon = -1, m_skyGround = -1, m_skyTime = -1;
 
     GLuint m_litProgram = 0;
+    render::VoxelRenderer m_voxel; // Voxel chunk meshes, block textures and programs
     GLint m_uModel = -1, m_uViewProj = -1, m_uHasSkin = -1, m_uUseInstancing = -1, m_uBoneMatrices = -1, m_uBaseColor = -1, m_uEmissive = -1;
     GLint m_uMetallic = -1, m_uRoughness = -1, m_uHasTexture = -1, m_uAlbedoTex = -1;
     GLint m_uHasNormalTex = -1, m_uNormalTex = -1, m_uHasMetRoughTex = -1, m_uMetRoughTex = -1;

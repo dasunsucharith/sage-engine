@@ -25,6 +25,11 @@ Key keyFromName(std::string_view name) {
         return static_cast<Key>(static_cast<std::size_t>(Key::A) + offset);
     }
 
+    if (lower.size() == 1 && lower[0] >= '0' && lower[0] <= '9') {
+        const auto offset = static_cast<std::size_t>(lower[0] - '0');
+        return static_cast<Key>(static_cast<std::size_t>(Key::Num0) + offset);
+    }
+
     if (lower == "up") return Key::Up;
     if (lower == "down") return Key::Down;
     if (lower == "left") return Key::Left;
@@ -65,6 +70,8 @@ void InputState::beginFrame() {
 void InputState::setKeyState(Key key, bool isDown) {
     const auto idx = static_cast<std::size_t>(key);
     if (idx < kKeyCount) {
+        if (isDown && !m_currentKeys[idx]) m_tickPressed[idx] = true;   // Key repeat doesn't count
+        if (!isDown && m_currentKeys[idx]) m_tickReleased[idx] = true;
         m_currentKeys[idx] = isDown;
     }
 }
@@ -72,6 +79,7 @@ void InputState::setKeyState(Key key, bool isDown) {
 void InputState::setMouseButtonState(MouseButton button, bool isDown) {
     const auto idx = static_cast<std::size_t>(button);
     if (idx < kMouseButtonCount) {
+        if (isDown && !m_currentMouseButtons[idx]) m_tickMousePressed[idx] = true;
         m_currentMouseButtons[idx] = isDown;
     }
 }
@@ -79,6 +87,8 @@ void InputState::setMouseButtonState(MouseButton button, bool isDown) {
 void InputState::addMouseDelta(float dx, float dy) {
     m_mouseDeltaX += dx;
     m_mouseDeltaY += dy;
+    m_tickMouseDeltaX += dx;
+    m_tickMouseDeltaY += dy;
 }
 
 void InputState::setMousePosition(float x, float y) {
@@ -88,6 +98,7 @@ void InputState::setMousePosition(float x, float y) {
 
 void InputState::addMouseWheel(float dy) {
     m_mouseWheelDelta += dy;
+    m_tickMouseWheel += dy;
 }
 
 bool InputState::isKeyDown(Key key) const {
@@ -113,6 +124,30 @@ bool InputState::isMouseButtonDown(MouseButton button) const {
 bool InputState::wasMouseButtonPressed(MouseButton button) const {
     const auto idx = static_cast<std::size_t>(button);
     return idx < kMouseButtonCount ? (m_currentMouseButtons[idx] && !m_previousMouseButtons[idx]) : false;
+}
+
+bool InputState::wasKeyPressedThisTick(Key key) const {
+    const auto idx = static_cast<std::size_t>(key);
+    return idx < kKeyCount ? m_tickPressed[idx] : false;
+}
+
+bool InputState::wasKeyReleasedThisTick(Key key) const {
+    const auto idx = static_cast<std::size_t>(key);
+    return idx < kKeyCount ? m_tickReleased[idx] : false;
+}
+
+bool InputState::wasMouseButtonPressedThisTick(MouseButton button) const {
+    const auto idx = static_cast<std::size_t>(button);
+    return idx < kMouseButtonCount ? m_tickMousePressed[idx] : false;
+}
+
+void InputState::endTick() {
+    m_tickPressed.fill(false);
+    m_tickReleased.fill(false);
+    m_tickMousePressed.fill(false);
+    m_tickMouseDeltaX = 0.0f;
+    m_tickMouseDeltaY = 0.0f;
+    m_tickMouseWheel = 0.0f;
 }
 
 } // namespace sage

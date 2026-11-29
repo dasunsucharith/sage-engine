@@ -77,6 +77,12 @@ using GLuint64Sage = std::uint64_t; // GLuint64 (not declared by the Windows gl.
 #ifndef GL_TEXTURE7
 #define GL_TEXTURE7 0x84C7
 #endif
+#ifndef GL_TEXTURE_2D_ARRAY
+#define GL_TEXTURE_2D_ARRAY 0x8C1A
+#endif
+#ifndef GL_TEXTURE_WRAP_R
+#define GL_TEXTURE_WRAP_R 0x8072
+#endif
 #ifndef GL_R32F
 #define GL_R32F 0x822E
 #endif
@@ -176,6 +182,12 @@ using PFNGLVERTEXATTRIBDIVISORPROC = void(APIENTRYP)(GLuint index, GLuint diviso
 using PFNGLDRAWARRAYSINSTANCEDPROC = void(APIENTRYP)(GLenum mode, GLint first, GLsizei count, GLsizei instancecount);
 using PFNGLDRAWELEMENTSINSTANCEDPROC = void(APIENTRYP)(GLenum mode, GLsizei count, GLenum type, const void* indices, GLsizei instancecount);
 
+using PFNGLVERTEXATTRIBIPOINTERPROC = void(APIENTRYP)(GLuint index, GLint size, GLenum type, GLsizei stride, const void* pointer);
+using PFNGLTEXIMAGE3DPROC = void(APIENTRYP)(GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height,
+                                            GLsizei depth, GLint border, GLenum format, GLenum type, const void* pixels);
+using PFNGLTEXSUBIMAGE3DPROC = void(APIENTRYP)(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint zoffset,
+                                               GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLenum type,
+                                               const void* pixels);
 using PFNGLACTIVETEXTUREPROC = void(APIENTRYP)(GLenum texture);
 using PFNGLGENERATEMIPMAPPROC = void(APIENTRYP)(GLenum target);
 
@@ -229,6 +241,9 @@ extern PFNGLVERTEXATTRIBDIVISORPROC vertexAttribDivisor;
 extern PFNGLDRAWARRAYSINSTANCEDPROC drawArraysInstanced;
 extern PFNGLDRAWELEMENTSINSTANCEDPROC drawElementsInstanced;
 
+extern PFNGLVERTEXATTRIBIPOINTERPROC vertexAttribIPointer;
+extern PFNGLTEXIMAGE3DPROC texImage3D;
+extern PFNGLTEXSUBIMAGE3DPROC texSubImage3D;
 extern PFNGLACTIVETEXTUREPROC activeTexture;
 extern PFNGLGENERATEMIPMAPPROC generateMipmap;
 

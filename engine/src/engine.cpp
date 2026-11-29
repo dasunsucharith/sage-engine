@@ -1,6 +1,7 @@
 #include "sage/engine.h"
 
 #include "sage/version.h"
+#include "sage/voxel/voxel_world.h"
 #include "sage/world/scene_loader.h"
 
 #include <nlohmann/json.hpp>
@@ -196,6 +197,10 @@ bool Engine::initialize() {
 
     m_startTime = Window::getTimeSeconds();
 
+    m_jobs = std::make_unique<JobSystem>();
+    m_world.setJobSystem(m_jobs.get());
+    std::cout << "[SAGE][Jobs] " << m_jobs->threadCount() << " worker thread(s) for background work\n";
+
     if (fs::exists(m_resolvedScenePath)) {
         std::error_code ec;
         m_sceneWriteTime = fs::last_write_time(m_resolvedScenePath, ec);
@@ -230,6 +235,12 @@ bool Engine::initialize() {
     callbacks.isUiCapturingMouse = [this]() -> bool {
         return m_editor.wantsCaptureMouse();
     };
+    callbacks.setMouseLocked = [this](bool locked) {
+        m_window.setMouseLocked(locked);
+    };
+    callbacks.isMouseLocked = [this]() -> bool {
+        return m_window.isMouseLocked();
+    };
 
     m_lua.setResourceFilter(m_config.onlyResource);
     m_lua.initialize(resolvedResources, m_world, m_physics, m_audio, m_input, std::move(callbacks));
@@ -250,6 +261,9 @@ void Engine::shutdown() {
     m_editor.shutdown();
     m_audio.shutdown();
     m_physics.shutdown();
+    m_world.setVoxelWorld(nullptr, {}); // Waits for its background jobs
+    m_world.setJobSystem(nullptr);
+    m_jobs.reset();
     m_world.clear();
     if (m_renderer) {
         m_renderer->shutdown();
@@ -268,6 +282,10 @@ void Engine::fixedTick(double dt) {
         CpuScope scope(m_cpuProfiler, "lua");
         m_lua.tick(dt);
     }
+    if (VoxelWorld* voxels = m_world.voxels()) {
+        CpuScope scope(m_cpuProfiler, "voxels");
+        voxels->processCommands(); // Validates + applies break/place requests (ADR 0003)
+    }
     // Physics samples the animated water at simulation time (never wall-clock), so the
     // same inputs always produce the same buoyancy result regardless of frame pacing.
     {
@@ -279,6 +297,20 @@ void Engine::fixedTick(double dt) {
         m_world.updateAnimations(static_cast<float>(dt));
     }
     m_simTime += dt;
+}
+
+void Engine::updateVoxels() {
+    VoxelWorld* voxels = m_world.voxels();
+    std::vector<ChunkMeshUpdate> updates;
+    if (voxels) {
+        CpuScope scope(m_cpuProfiler, "voxels");
+        const CameraState& cam = m_world.camera();
+        voxels->setStreamingCenter(cam.position.x, cam.position.y, cam.position.z);
+        voxels->update();
+        updates = voxels->takeMeshUpdates();
+    }
+    CpuScope scope(m_cpuProfiler, "voxelUpload");
+    m_renderer->syncVoxels(voxels, updates);
 }
 
 void Engine::renderWorldInterpolated(const ClearColor& clearColor, double elapsedSeconds) {
@@ -310,6 +342,7 @@ void Engine::render(double elapsedSeconds) {
         m_world.camera().target = m_config.overrideCamTarget;
     }
     const ClearColor clearColor{0.05f, 0.07f, 0.11f, 1.0f};
+    updateVoxels();
     renderWorldInterpolated(clearColor, elapsedSeconds);
 
     if (!m_config.screenshotPath.empty() && m_config.maxFrames > 0) {
@@ -598,6 +631,23 @@ void Engine::writeSessionTelemetry(int totalFrames, double totalSeconds) const {
         {"shadows3Cascade", sky.shadowsEnabled}
     };
 
+    if (const VoxelWorld* voxels = m_world.voxels()) {
+        const VoxelStats vs = voxels->stats();
+        j["voxels"] = {
+            {"viewDistanceChunks", voxels->config().viewDistance},
+            {"loadedChunks", vs.loadedChunks},
+            {"meshedChunks", vs.meshedChunks},
+            {"quads", vs.totalQuads},
+            {"chunksGenerated", vs.chunksGenerated},
+            {"chunksMeshed", vs.chunksMeshed},
+            {"avgGenerateMsPerChunk", vs.avgGenerateMs},
+            {"avgMeshMsPerChunk", vs.avgMeshMs},
+            {"blockMemoryMB", static_cast<double>(vs.memoryBytes) / (1024.0 * 1024.0)},
+            {"workerThreads", m_jobs ? m_jobs->threadCount() : 0u},
+            {"initialLoadMs", m_voxelInitialLoadMs}
+        };
+    }
+
     std::ofstream out(outPath, std::ios::trunc);
     if (out.is_open()) {
         out << j.dump(2) << "\n";
@@ -623,6 +673,24 @@ void Engine::updateWindowTitle(double fps) {
 int Engine::run() {
     if (!initialize()) {
         return 1;
+    }
+
+    // Measured runs (--benchmark, --smoke-test, --screenshot) load the voxel world around the
+    // camera completely BEFORE the first frame, so the measurement is the steady game and not
+    // chunks streaming in. Interactive play streams progressively instead.
+    if (VoxelWorld* voxels = m_world.voxels(); voxels && m_config.maxFrames > 0) {
+        if (m_config.overrideCamera) {
+            m_world.camera().position = m_config.overrideCamPos;
+            m_world.camera().target = m_config.overrideCamTarget;
+        }
+        const CameraState& cam = m_world.camera();
+        voxels->setStreamingCenter(cam.position.x, cam.position.y, cam.position.z);
+        const double t0 = Window::getTimeSeconds();
+        const bool loaded = voxels->finishLoading(60.0);
+        m_voxelInitialLoadMs = (Window::getTimeSeconds() - t0) * 1000.0;
+        const VoxelStats vs = voxels->stats();
+        std::cout << "[SAGE][Voxel] Pre-loaded " << vs.loadedChunks << " chunks (" << vs.totalQuads << " quads) in "
+                  << static_cast<int>(m_voxelInitialLoadMs) << " ms" << (loaded ? "" : " (TIMED OUT)") << "\n";
     }
 
     m_running = true;
@@ -711,6 +779,7 @@ int Engine::run() {
         accumulator += frameDelta;
         while (accumulator >= m_config.fixedTimeStep) {
             fixedTick(m_config.fixedTimeStep);
+            m_input.endTick(); // Presses/mouse motion are seen by exactly one tick
             accumulator -= m_config.fixedTimeStep;
         }
 

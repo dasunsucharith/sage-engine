@@ -1,0 +1,8 @@
+{
+  "name": "voxel_character_preview",
+  "version": "0.1.0",
+  "author": "SAGE contributors",
+  "enabled": false,
+  "description": "Shows the Shardfall voxel hero playing every animation clip side by side. Run: sage.exe --scene scenes/voxel_character_preview.json --resource voxel_character_preview",
+  "scripts": ["main.lua"]
+}

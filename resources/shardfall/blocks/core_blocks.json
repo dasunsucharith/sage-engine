@@ -1,0 +1,176 @@
+{
+  "_comment": "Shardfall starter blocks (Milestone 1). Fields are documented in docs/voxels.md. Texture names refer to assets/textures/blocks/<name>.png. \"sound\" picks assets/audio/shardfall/<sound>_{break,place,step}_N.wav.",
+  "blocks": [
+    {
+      "name": "grass",
+      "textures": {
+        "top": "grass_top",
+        "side": "grass_side",
+        "bottom": "dirt"
+      },
+      "bevel": 0.35,
+      "roughness": 0.92,
+      "hardness": 0.6,
+      "sound": "grass"
+    },
+    {
+      "name": "dirt",
+      "bevel": 0.35,
+      "roughness": 0.95,
+      "hardness": 0.5,
+      "sound": "dirt"
+    },
+    {
+      "name": "stone",
+      "bevel": 0.7,
+      "roughness": 0.85,
+      "hardness": 1.5,
+      "sound": "stone"
+    },
+    {
+      "name": "cobblestone",
+      "bevel": 0.8,
+      "roughness": 0.88,
+      "hardness": 2.0,
+      "sound": "stone"
+    },
+    {
+      "name": "sand",
+      "bevel": 0.25,
+      "roughness": 0.96,
+      "hardness": 0.5,
+      "sound": "sand"
+    },
+    {
+      "name": "gravel",
+      "bevel": 0.3,
+      "roughness": 0.95,
+      "hardness": 0.6,
+      "sound": "gravel"
+    },
+    {
+      "name": "snow",
+      "bevel": 0.3,
+      "roughness": 0.7,
+      "hardness": 0.3,
+      "sound": "snow"
+    },
+    {
+      "name": "oak_log",
+      "textures": {
+        "side": "oak_log",
+        "top": "oak_log_top",
+        "bottom": "oak_log_top"
+      },
+      "bevel": 0.9,
+      "roughness": 0.85,
+      "hardness": 2.0,
+      "sound": "wood"
+    },
+    {
+      "name": "oak_planks",
+      "bevel": 0.8,
+      "roughness": 0.78,
+      "hardness": 2.0,
+      "sound": "wood"
+    },
+    {
+      "name": "oak_leaves",
+      "bevel": 0.4,
+      "roughness": 0.8,
+      "hardness": 0.2,
+      "sound": "leaves"
+    },
+    {
+      "name": "birch_log",
+      "textures": {
+        "side": "birch_log",
+        "top": "birch_log_top",
+        "bottom": "birch_log_top"
+      },
+      "bevel": 0.9,
+      "roughness": 0.8,
+      "hardness": 2.0,
+      "sound": "wood"
+    },
+    {
+      "name": "birch_planks",
+      "bevel": 0.8,
+      "roughness": 0.76,
+      "hardness": 2.0,
+      "sound": "wood"
+    },
+    {
+      "name": "stone_bricks",
+      "bevel": 1.0,
+      "roughness": 0.82,
+      "hardness": 2.5,
+      "sound": "stone"
+    },
+    {
+      "name": "bricks",
+      "bevel": 1.0,
+      "roughness": 0.86,
+      "hardness": 2.5,
+      "sound": "stone"
+    },
+    {
+      "name": "basalt",
+      "bevel": 0.9,
+      "roughness": 0.7,
+      "hardness": 2.5,
+      "sound": "stone"
+    },
+    {
+      "name": "moss",
+      "bevel": 0.4,
+      "roughness": 0.95,
+      "hardness": 0.4,
+      "sound": "grass"
+    },
+    {
+      "name": "copper_ore",
+      "bevel": 0.7,
+      "roughness": 0.75,
+      "hardness": 3.0,
+      "sound": "stone"
+    },
+    {
+      "name": "iron_ore",
+      "bevel": 0.7,
+      "roughness": 0.72,
+      "hardness": 3.5,
+      "sound": "stone"
+    },
+    {
+      "name": "shard_crystal",
+      "bevel": 1.0,
+      "roughness": 0.25,
+      "emissive": 0.6,
+      "hardness": 2.0,
+      "sound": "crystal"
+    },
+    {
+      "name": "glow_lantern",
+      "bevel": 1.0,
+      "roughness": 0.4,
+      "emissive": 1.0,
+      "hardness": 0.5,
+      "sound": "crystal"
+    },
+    {
+      "name": "wool",
+      "bevel": 0.5,
+      "roughness": 1.0,
+      "hardness": 0.4,
+      "sound": "cloth"
+    },
+    {
+      "name": "roof_tiles",
+      "bevel": 0.9,
+      "roughness": 0.65,
+      "hardness": 2.0,
+      "sound": "stone"
+    }
+  ]
+}

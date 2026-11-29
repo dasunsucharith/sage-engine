@@ -61,7 +61,7 @@ Add this to the client's MCP configuration, using the full path to your project:
 | `screenshot` | Returns the 3D view as an **image the assistant can see** (JPEG, default ≤1024 px wide). `camera_position` + `camera_target` render from any viewpoint **without** moving the game camera. |
 | `get_logs` | Recent engine log lines (`after` = only newer lines, `errors_only`). |
 | `get_performance` | Live FPS, frame time, CPU sections, GPU passes, draw calls (single-frame snapshot). |
-| `run_lua` | Run sandboxed Lua with the full [Lua API](lua_api.md). Expressions return their value; `print` output is returned; 1 s time limit. |
+| `run_lua` | Run sandboxed Lua with the full [Lua API](lua_api.md). Expressions return their value; `print` output is returned; 1 s time limit. Pass `resource` (e.g. `"shardfall"`) to run inside that game script, so its globals are visible: `Player.x`, `Shardfall.thirdPerson = true`. |
 | `reload` | Hot-reload all Lua resources and the scene (like `F5`). |
 
 **Good to know**
@@ -93,7 +93,7 @@ Anything can drive the game through the same port: test scripts, editors, other 
 | `set_camera` | `position?`, `target?`, `fov?` |
 | `screenshot` | `maxWidth?` (default 1024, 0 = full size), `format?` (`jpg`/`png`), `camera? {position, target, fov?}`. Returns `{path}` to the saved image. |
 | `get_logs` | `after?`, `limit?`, `errorsOnly?` |
-| `run_lua` | `code`. Returns `{ok, output}`. |
+| `run_lua` | `code`, `resource?`. Returns `{ok, output}`. |
 
 Commands run on the engine's main thread **between frames**, so they never race with rendering, physics or Lua.
 

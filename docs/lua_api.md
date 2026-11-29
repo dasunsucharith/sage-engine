@@ -63,11 +63,17 @@ Resources run in a sandbox so a downloaded mod cannot damage the player's machin
 ### `input`
 | Function | Description |
 | :--- | :--- |
-| `input.isKeyDown(keyName)` | Returns `true` while a key is held (`"W"`, `"A"`, `"S"`, `"D"`, `"Space"`, `"LeftShift"`, `"LeftControl"`, `"Tab"`, `"Enter"`, `"Escape"`, `"F1"`–`"F12"`). Automatically pauses while typing in Dear ImGui. |
-| `input.wasKeyPressed(keyName)` | Returns `true` on the frame a key was pressed. |
-| `input.wasKeyReleased(keyName)` | Returns `true` on the frame a key was released. |
+| `input.isKeyDown(keyName)` | Returns `true` while a key is held (`"W"`, `"A"`, `"S"`, `"D"`, `"Space"`, `"LeftShift"`, `"LeftControl"`, `"Tab"`, `"Enter"`, `"Escape"`, `"F1"`–`"F12"`, `"0"`–`"9"`). Automatically pauses while typing in Dear ImGui. |
+| `input.wasKeyPressed(keyName)` | Returns `true` in the first `onTick` after the key went down, even if it was tapped and released between two ticks. Each press is reported exactly once. |
+| `input.wasKeyReleased(keyName)` | Returns `true` in the first `onTick` after the key was released. |
 | `input.isMouseDown(buttonName)` | Returns `true` while `"Left"`, `"Right"`, or `"Middle"` mouse button is held (paused when hovering Dear ImGui). |
-| `input.getMouseDelta()` | Returns `dx, dy` relative mouse movement for the current frame. |
+| `input.wasMousePressed(buttonName)` | Returns `true` in the first `onTick` after the button went down (once per click). |
+| `input.getMouseDelta()` | Returns `dx, dy`: all mouse movement since the previous `onTick`. Use it for mouse look. |
+| `input.getMouseWheel()` | Returns the wheel movement since the previous `onTick` (positive = away from you). |
+| `input.setMouseLocked(locked)` | `true` hides the cursor and keeps it inside the window, reporting unlimited motion (first-person mouse look). Unlock it for menus. |
+| `input.isMouseLocked()` | Returns whether the mouse is locked. |
+
+> **Ticks vs frames:** `onTick` runs at a fixed 60 Hz while frames can run at 144 Hz or more, so many frames run no tick at all. The `input` functions above therefore collect everything that happened since the previous tick: no click is missed and mouse look speed doesn't depend on the frame rate. (Before this change, presses and mouse motion that fell between ticks were lost above 60 FPS.)
 
 ### `world`
 Right-handed 3D coordinates in meters: **`+Y` is up**, **`+Z` is forward** (`yaw = 0`), **`+X` is left**.
@@ -124,6 +130,7 @@ Right-handed 3D coordinates in meters: **`+Y` is up**, **`+Z` is forward** (`yaw
 | `camera.setPosition(x, y, z)` | Sets the 3D camera world position. |
 | `camera.setTarget(x, y, z)` | Sets the 3D point the camera looks at (2-arg `setTarget(x, z)` also supported). |
 | `camera.setFov(fovDegrees)` | Sets vertical perspective Field of View (`25.0`–`110.0` degrees). |
+| `camera.setClipPlanes(near, far)` | Sets the near/far clip distances in metres (default 0.5 / 1250). Lower `near` (e.g. `0.06`) so first-person hands and held items close to the eye aren't cut off; keep `far / near` under ~100000. |
 | `camera.cut()` | Marks a hard camera cut for this tick, so the camera jumps instead of blending from its previous position (cut-scenes, switching 1st/3rd person). |
 
 ### `physics` *(Jolt Physics 5.7)*
@@ -183,6 +190,34 @@ Right-handed 3D coordinates in meters: **`+Y` is up**, **`+Z` is forward** (`yaw
 | `ui.drawRect(x, y, w, h, r, g, b, a [, filled, rounding])` | Draws a 2D filled or outlined rectangle inside the current `ui` window (great for minimaps, radar zones & HUD panels). |
 | `ui.drawCircle(cx, cy, radius, r, g, b, a [, filled])` | Draws a 2D filled or outlined circle inside the current `ui` window (great for radar blips & crosshairs). |
 | `ui.drawLine(x1, y1, x2, y2, r, g, b, a [, thickness])` | Draws a 2D line segment inside the current `ui` window (great for minimap roads & compasses). |
+| `ui.beginOverlay(id)` | Opens an invisible, full-screen, click-through layer for HUDs (crosshair, hotbar, health). Draw on it in screen pixels with `drawRect`/`drawLine`/`drawText`, then call `ui.endWindow()`. |
+| `ui.drawText(x, y, text, r, g, b, a [, scale])` | Draws text at a pixel position inside the current window, in any colour, optionally scaled (`0.5`–`4`). |
+| `ui.measureText(text [, scale])` | Returns the `width, height` in pixels that `drawText` would use (for centring). |
+
+### `voxel` *(block worlds; see [Voxel Worlds](voxels.md))*
+Available when the scene has a `"voxel"` block (`voxel.isEnabled()`). Positions are **metres** unless the name says *block* (`bx, by, bz` = integer block coordinates; one block is 0.5 m).
+
+| Function | Description |
+| :--- | :--- |
+| `voxel.isEnabled()` | `true` if this scene has a voxel world. |
+| `voxel.blockSize()` | Block edge length in metres (`0.5`). |
+| `voxel.blockId(name)` | Numeric ID of a block type, or `nil` if unknown. Prefer names in your own code. |
+| `voxel.blockName(id)` | Name of a block ID (`""` if invalid). |
+| `voxel.blockInfo(nameOrId)` | Table `{ id, name, solid, opaque, hardness, emissive, sound }`, or `nil`. `sound` is the block's sound group (`"grass"`, `"stone"`, ...). |
+| `voxel.blockNames()` | Array of every block name (without `"air"`). |
+| `voxel.worldToBlock(x, y, z)` | Block coordinates `bx, by, bz` containing a world position. |
+| `voxel.blockCenter(bx, by, bz)` | World position `x, y, z` of a block's centre. |
+| `voxel.getBlock(bx, by, bz)` | Block ID at a block position (`0` = air, also for unloaded chunks). |
+| `voxel.isSolidAt(x, y, z)` | `true` if the point is inside a solid block (unloaded chunks count as solid). |
+| `voxel.surfaceY(x, z)` | Height (m) of the top of the highest solid block in that column (tree tops included). |
+| `voxel.isAreaReady(x, y, z)` | `true` once the chunk at that point and its neighbours have been generated. Wait for this before spawning a player. |
+| `voxel.requestBreak(bx, by, bz [, actor])` | Asks the simulation to break a block; checked and applied in the next fixed tick. Returns a request number. `actor` = `{ eye = {x,y,z}, feet = {x,y,z}, halfWidth, height }` enables the reach check. |
+| `voxel.requestPlace(bx, by, bz, block [, actor])` | Asks to place `block` (name or ID). With an `actor` it is rejected if it would overlap the actor's body or is out of reach. |
+| `voxel.events()` | Everything that happened since the last call: array of `{ type = "changed" or "rejected", x, y, z, old, new, request, reason }`. |
+| `voxel.setBlock(bx, by, bz, block)` | Changes a block **immediately, without checks** (server-side tools only, e.g. world builders). Returns `false` if the chunk isn't loaded. |
+| `voxel.raycast(x, y, z, dx, dy, dz [, maxDist])` | First solid block along a ray (default 8 m). Returns `nil` or `{ x, y, z, nx, ny, nz, px, py, pz, distance, id, name, sound }`: the block, the face normal, and `px, py, pz` = the empty block in front of that face (where a placed block goes). |
+| `voxel.moveBox(x, y, z, halfWidth, height, dx, dy, dz [, stepHeight])` | Moves an upright box (feet at `x, y, z`) through the blocks, sliding along walls. With `stepHeight > 0` a grounded box climbs ledges up to that height. Returns `{ x, y, z, onGround, hitX, hitZ, hitFloor, hitCeiling, stepped }`. |
+| `voxel.stats()` | Table with `loadedChunks`, `meshedChunks`, `quads`, `pendingJobs`, `queuedForGeneration`, `queuedForMeshing`, `avgGenerateMs`, `avgMeshMs`, `memoryMB`, `viewDistance`. |
 
 ---
 

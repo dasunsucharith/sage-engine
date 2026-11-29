@@ -265,7 +265,7 @@ std::string Engine::handleRemoteRequest(const std::string& line) {
             };
         } else if (method == "run_lua") {
             std::string output;
-            const bool ok = m_lua.runSnippet(stringParam(params, "code"), output);
+            const bool ok = m_lua.runSnippet(stringParam(params, "code"), output, stringParam(params, "resource", false));
             result = {{"ok", ok}, {"output", output}};
         } else if (method == "reload") {
             m_scriptTitle.clear();

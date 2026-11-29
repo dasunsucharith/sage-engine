@@ -175,7 +175,10 @@ def passthrough(method, mapping=None):
 
 
 def tool_run_lua(args):
-    result = ENGINE.call("run_lua", {"code": args["code"]})
+    params = {"code": args["code"]}
+    if args.get("resource"):
+        params["resource"] = args["resource"]
+    result = ENGINE.call("run_lua", params)
     output = result.get("output", "")
     if not result.get("ok"):
         raise ToolError(output or "Lua error")
@@ -305,8 +308,12 @@ TOOLS = [
         "name": "run_lua",
         "description": "Run sandboxed Lua in the game with the full SAGE API (world, physics, camera, audio, ui, sage). "
                        "Expressions return their value, e.g. world.getPosition('player_car'). print() output is "
-                       "returned. 1 s time limit.",
-        "inputSchema": {"type": "object", "properties": {"code": {"type": "string"}}, "required": ["code"]},
+                       "returned. 1 s time limit. Set resource (e.g. 'shardfall') to run inside that game "
+                       "script, so its globals are visible, e.g. Player.x or Shardfall.selected.",
+        "inputSchema": {"type": "object", "properties": {
+            "code": {"type": "string"},
+            "resource": {"type": "string", "description": "Optional: run inside this Lua resource's environment"},
+        }, "required": ["code"]},
         "run": tool_run_lua,
     },
     {

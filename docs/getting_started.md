@@ -79,6 +79,7 @@ The same tests run automatically on GitHub for every push and pull request (`.gi
 | `--mute` | `.\build\sage.exe --mute` | Launches with audio muted (no OS audio device opened). |
 | `--smoke-test` | `.\build\sage.exe --smoke-test` | Initializes GPU, Jolt Physics, Dear ImGui, JSON scene, `.glb` models, and Lua scripts, renders 12 real frames, prints diagnostics, and exits `0` (ideal for CI and AI agents!). This is a **boot check, not a performance measurement**: 12 frames are dominated by the cold-start hitch. |
 | `--benchmark [frames]` | `.\build\sage.exe --benchmark 600` | Steady-state performance run: turns VSync off, mutes audio, skips 120 warm-up frames, then measures `frames` frames (default 600). Prints mean/p50/p95/p99/max frame time, **the GPU time of each render pass** (shadows, opaque, grass, water, post, ...) and **the CPU time of each engine section** (lua, physics, renderSubmit, ui, present, ...), and writes them to `steadyState`, `steadyState.gpu` and `steadyState.cpu` in `logs/last_session_telemetry.json`. Always benchmark a **Release** build (`-DCMAKE_BUILD_TYPE=Release`) when comparing versions. |
+| `--shardfall` | `.\build\sage.exe --shardfall` | Loads the Shardfall voxel world (`scenes/shardfall.json` with the `shardfall` resource). Controls: [Voxel Worlds](voxels.md). |
 | `--survival` | `.\build\sage.exe --survival` | Loads `scenes/survival_island.json` with only the `survival_game` resource. |
 | *(terrain demo)* | `.\build\sage.exe --scene scenes/terrain_demo.json --resource terrain_demo` | Orbiting preview of the data-driven terrain demo (also try `scenes/heightmap_demo.json`). |
 | `--resource <name>` | `.\build\sage.exe --resource stunt_sandbox` | Loads only this Lua resource (even if its manifest is disabled). |
@@ -123,3 +124,4 @@ The same tests run automatically on GitHub for every push and pull request (`.gi
 * Ready to build **your own 3D game without touching C++**? Read [**Making Your First Game**](making_a_game.md).
 * Looking for exact Lua function signatures? Read the [**Lua API Reference**](lua_api.md).
 * Want to contribute to the C++20 core? Read [**Engine Architecture**](architecture.md) and [`CONTRIBUTING.md`](../CONTRIBUTING.md).
+* Curious where SAGE is heading? See the flagship game [**Shardfall**](shardfall/README.md), the [**Roadmap**](roadmap.md) and the [**Architecture Decision Records**](adr/README.md).

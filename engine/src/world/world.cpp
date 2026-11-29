@@ -1,5 +1,7 @@
 #include "sage/world/world.h"
 
+#include "sage/voxel/voxel_world.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -990,6 +992,14 @@ bool World::destroy(const std::string& id) {
     ++m_slotGeneration[slot];
     m_freeSlots.push_back(slot);
     return true;
+}
+
+World::World() = default;
+World::~World() = default; // Defined here, where VoxelWorld is a complete type
+
+void World::setVoxelWorld(std::unique_ptr<VoxelWorld> voxels, std::string configKey) {
+    m_voxels = std::move(voxels);
+    m_voxelConfigKey = m_voxels ? std::move(configKey) : std::string();
 }
 
 void World::clear() {

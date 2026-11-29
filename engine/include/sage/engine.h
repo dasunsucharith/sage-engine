@@ -1,6 +1,7 @@
 #pragma once
 
 #include "sage/audio/audio_engine.h"
+#include "sage/core/job_system.h"
 #include "sage/editor/editor_ui.h"
 #include "sage/physics/physics_world.h"
 #include "sage/platform/input.h"
@@ -61,6 +62,7 @@ private:
     bool checkSceneHotReload();
     void writeSessionTelemetry(int totalFrames, double totalSeconds) const;
     void recordGpuPassTimings();
+    void updateVoxels(); // Streaming + mesh hand-off, once per frame (docs/voxels.md)
 
     // Remote control (MCP bridge), see engine_remote.cpp and docs/mcp.md
     void processRemoteCommands();
@@ -75,6 +77,7 @@ private:
     bool m_hasSceneWriteTime = false;
 
     Window m_window;
+    std::unique_ptr<JobSystem> m_jobs; // Worker threads (voxel generation/meshing)
     InputState m_input;
     World m_world;
     PhysicsWorld m_physics;
@@ -115,6 +118,8 @@ private:
     double m_simTime = 0.0;
     double m_renderTime = 0.0;         // m_simTime + leftover accumulator (smooth time for shaders)
     float m_interpAlpha = 1.0f;        // accumulator / fixedTimeStep, blend factor for render interpolation
+
+    double m_voxelInitialLoadMs = 0.0;
 
     RemoteServer m_remote;
     LogBuffer m_logs;

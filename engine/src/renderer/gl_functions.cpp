@@ -47,6 +47,9 @@ PFNGLDRAWELEMENTSINSTANCEDPROC drawElementsInstanced = nullptr;
 
 PFNGLACTIVETEXTUREPROC activeTexture = nullptr;
 PFNGLGENERATEMIPMAPPROC generateMipmap = nullptr;
+PFNGLVERTEXATTRIBIPOINTERPROC vertexAttribIPointer = nullptr;
+PFNGLTEXIMAGE3DPROC texImage3D = nullptr;
+PFNGLTEXSUBIMAGE3DPROC texSubImage3D = nullptr;
 
 PFNGLGENFRAMEBUFFERSPROC genFramebuffers = nullptr;
 PFNGLBINDFRAMEBUFFERPROC bindFramebuffer = nullptr;
@@ -130,6 +133,9 @@ bool loadFunctions() {
 
     ok &= loadOne(activeTexture, "glActiveTexture");
     ok &= loadOne(generateMipmap, "glGenerateMipmap");
+    ok &= loadOne(vertexAttribIPointer, "glVertexAttribIPointer");
+    ok &= loadOne(texImage3D, "glTexImage3D");
+    ok &= loadOne(texSubImage3D, "glTexSubImage3D");
 
     ok &= loadOne(genFramebuffers, "glGenFramebuffers");
     ok &= loadOne(bindFramebuffer, "glBindFramebuffer");

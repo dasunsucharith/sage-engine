@@ -1,5 +1,7 @@
 #include "sage/scripting/lua_engine.h"
 
+#include "scripting/lua_voxel_api.h"
+
 #include "sage/audio/audio_engine.h"
 #include "sage/physics/physics_world.h"
 #include "sage/platform/input.h"
@@ -173,10 +175,10 @@ struct LuaEngine::Impl {
             if (callbacks.isUiCapturingKeyboard && callbacks.isUiCapturingKeyboard()) {
                 return false;
             }
-            return input ? input->wasKeyPressed(keyFromName(keyName)) : false;
+            return input ? input->wasKeyPressedThisTick(keyFromName(keyName)) : false;
         });
         inputTbl.set_function("wasKeyReleased", [this](const std::string& keyName) -> bool {
-            return input ? input->wasKeyReleased(keyFromName(keyName)) : false;
+            return input ? input->wasKeyReleasedThisTick(keyFromName(keyName)) : false;
         });
         inputTbl.set_function("isMouseDown", [this](const std::string& btnName) -> bool {
             if (callbacks.isUiCapturingMouse && callbacks.isUiCapturingMouse()) {
@@ -188,8 +190,31 @@ struct LuaEngine::Impl {
             if (!input || (callbacks.isUiCapturingMouse && callbacks.isUiCapturingMouse())) {
                 return {0.0f, 0.0f};
             }
-            return {input->mouseDeltaX(), input->mouseDeltaY()};
+            return {input->tickMouseDeltaX(), input->tickMouseDeltaY()};
         });
+
+        inputTbl.set_function("wasMousePressed", [this](const std::string& btnName) -> bool {
+            if (callbacks.isUiCapturingMouse && callbacks.isUiCapturingMouse()) {
+                return false;
+            }
+            return input ? input->wasMouseButtonPressedThisTick(mouseButtonFromName(btnName)) : false;
+        });
+        inputTbl.set_function("getMouseWheel", [this]() -> float {
+            if (!input || (callbacks.isUiCapturingMouse && callbacks.isUiCapturingMouse())) {
+                return 0.0f;
+            }
+            return input->tickMouseWheel();
+        });
+        // Mouse look: hides the cursor and keeps it in the window. Remember to unlock for menus.
+        inputTbl.set_function("setMouseLocked", [this](bool locked) {
+            if (callbacks.setMouseLocked) callbacks.setMouseLocked(locked);
+        });
+        inputTbl.set_function("isMouseLocked", [this]() -> bool {
+            return callbacks.isMouseLocked ? callbacks.isMouseLocked() : false;
+        });
+
+        // --- voxel.* namespace (scripting/lua_voxel_api.cpp) ---
+        bindVoxelLuaApi(state, [this]() { return world; });
 
         // --- world.* namespace ---
         sol::table worldTbl = state.create_named_table("world");
@@ -507,6 +532,14 @@ struct LuaEngine::Impl {
                 world->camera().fovDegrees = std::clamp(fovDegrees, 25.0f, 110.0f);
             }
         });
+        // Near/far clip distances in metres. A small near plane lets first-person hands and
+        // tools close to the camera show up; keep far/near under ~100000 for depth precision.
+        cameraTbl.set_function("setClipPlanes", [this](float nearPlane, float farPlane) {
+            if (!world) return;
+            const float n = std::clamp(nearPlane, 0.01f, 10.0f);
+            world->camera().nearPlane = n;
+            world->camera().farPlane = std::clamp(farPlane, n * 10.0f, 20000.0f);
+        });
         cameraTbl.set_function("cut", [this]() {
             if (world) {
                 world->snapCamera();
@@ -770,6 +803,33 @@ struct LuaEngine::Impl {
             const ImVec2 p1(winPos.x + x2, winPos.y + y2);
             const ImU32 col = ImGui::ColorConvertFloat4ToU32(ImVec4(r, g, b, a));
             dl->AddLine(p0, p1, col, thickness.value_or(1.5f));
+        });
+        // Full-screen, invisible, click-through layer for HUDs (crosshair, hotbar...). Draw
+        // with drawRect/drawLine/drawText using screen pixels, then call ui.endWindow().
+        uiTbl.set_function("beginOverlay", [](const std::string& id) -> bool {
+            const ImGuiViewport* vp = ImGui::GetMainViewport();
+            ImGui::SetNextWindowPos(vp->Pos, ImGuiCond_Always);
+            ImGui::SetNextWindowSize(vp->Size, ImGuiCond_Always);
+            const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground |
+                                           ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings |
+                                           ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoFocusOnAppearing |
+                                           ImGuiWindowFlags_NoNav;
+            return ImGui::Begin(id.c_str(), nullptr, flags);
+        });
+        // Text at a pixel position inside the current window, with colour and optional scale.
+        uiTbl.set_function("drawText", [](float x, float y, const std::string& text, float r, float g, float b, float a,
+                                          sol::optional<float> scale) {
+            ImDrawList* dl = ImGui::GetWindowDrawList();
+            const ImVec2 winPos = ImGui::GetWindowPos();
+            const float size = ImGui::GetFontSize() * std::clamp(scale.value_or(1.0f), 0.5f, 4.0f);
+            dl->AddText(ImGui::GetFont(), size, ImVec2(winPos.x + x, winPos.y + y),
+                        ImGui::ColorConvertFloat4ToU32(ImVec4(r, g, b, a)), text.c_str());
+        });
+        // Width and height in pixels that drawText would use for this text.
+        uiTbl.set_function("measureText", [](const std::string& text, sol::optional<float> scale) -> std::tuple<float, float> {
+            const float s = std::clamp(scale.value_or(1.0f), 0.5f, 4.0f);
+            const ImVec2 size = ImGui::CalcTextSize(text.c_str());
+            return {size.x * s, size.y * s};
         });
     }
 
@@ -1203,14 +1263,30 @@ void LuaEngine::renderUI() {
     }
 }
 
-bool LuaEngine::runSnippet(const std::string& code, std::string& output) {
+bool LuaEngine::runSnippet(const std::string& code, std::string& output, const std::string& resource) {
     output.clear();
     if (!m_impl->lua) {
         output = "Lua is not running";
         return false;
     }
     sol::state& lua = *m_impl->lua;
-    sol::environment env(lua, sol::create, lua.globals());
+    // New variables go into a throwaway table; reads fall back to the resource's globals
+    // (or the shared globals), so existing game tables can be inspected and modified.
+    sol::table fallback = lua.globals();
+    if (!resource.empty()) {
+        const LoadedResource* found = nullptr;
+        std::string names;
+        for (const LoadedResource& r : m_impl->resources) {
+            if (r.name == resource && r.active) found = &r;
+            if (r.active) names += (names.empty() ? "" : ", ") + r.name;
+        }
+        if (!found) {
+            output = "no running resource named '" + resource + "' (running: " + (names.empty() ? "none" : names) + ")";
+            return false;
+        }
+        fallback = found->env;
+    }
+    sol::environment env(lua, sol::create, fallback);
 
     // Capture print() output instead of writing it to the console only.
     std::string printed;

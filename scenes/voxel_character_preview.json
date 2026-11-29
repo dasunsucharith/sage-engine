@@ -1,0 +1,16 @@
+{
+  "name": "Voxel character preview",
+  "version": 2,
+  "terrain": { "enabled": false },
+  "voxel": {
+    "blocks": "resources/shardfall/blocks",
+    "textures": "assets/textures/blocks",
+    "viewDistance": 3,
+    "minChunkY": -1,
+    "maxChunkY": 1,
+    "generator": { "type": "flat", "height": 8 }
+  },
+  "sky": { "timeOfDay": 10.0, "fogStart": 40.0, "fogEnd": 60.0 },
+  "camera": { "position": [0.0, 5.6, -7.5], "target": [0.0, 4.6, 0.0], "fov": 60.0 },
+  "entities": []
+}

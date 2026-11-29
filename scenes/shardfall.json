@@ -1,0 +1,47 @@
+{
+  "name": "Shardfall: Voxel Core Test World (Milestone 1)",
+  "version": 2,
+  "terrain": {
+    "enabled": false
+  },
+  "voxel": {
+    "blocks": "resources/shardfall/blocks",
+    "textures": "assets/textures/blocks",
+    "viewDistance": 8,
+    "minChunkY": -2,
+    "maxChunkY": 4,
+    "maxReach": 6.0,
+    "generator": {
+      "type": "hills",
+      "seed": 20261129,
+      "baseHeight": 10.0,
+      "hillHeight": 12.0,
+      "hillScale": 80.0,
+      "mountainHeight": 30.0,
+      "waterLevel": 4.0,
+      "snowHeight": 36.0,
+      "treeDensity": 0.0035,
+      "blocks": {
+        "surface": "grass",
+        "soil": "dirt",
+        "stone": "stone",
+        "sand": "sand",
+        "snow": "snow",
+        "log": "oak_log",
+        "leaves": "oak_leaves"
+      }
+    }
+  },
+  "sky": {
+    "timeOfDay": 9.5,
+    "ambientIntensity": 0.5,
+    "fogStart": 55.0,
+    "fogEnd": 135.0
+  },
+  "camera": {
+    "position": [0.0, 40.0, -12.0],
+    "target": [0.0, 20.0, 0.0],
+    "fov": 72.0
+  },
+  "entities": []
+}

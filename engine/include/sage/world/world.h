@@ -3,6 +3,7 @@
 #include "sage/world/component_store.h"
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -328,8 +329,16 @@ struct CameraState {
     float farPlane = 1250.0f;
 };
 
+class JobSystem;
+class VoxelWorld;
+
 class World {
 public:
+    World();
+    ~World();
+    World(const World&) = delete;
+    World& operator=(const World&) = delete;
+
     std::string spawnEntity(
         const std::string& id,
         EntityShape shape,
@@ -433,6 +442,19 @@ public:
     SkySettings& sky() { return m_sky; }
     const SkySettings& sky() const { return m_sky; }
 
+    // --- Voxel world (optional; see docs/voxels.md). Null unless the scene has a "voxel" block. ---
+    VoxelWorld* voxels() { return m_voxels.get(); }
+    const VoxelWorld* voxels() const { return m_voxels.get(); }
+    // Replaces (or with nullptr removes) the voxel world. `configKey` identifies the scene
+    // settings it was built from, so a scene hot-reload with unchanged voxel settings keeps
+    // the existing world (and the player's edits) instead of regenerating it.
+    void setVoxelWorld(std::unique_ptr<VoxelWorld> voxels, std::string configKey);
+    const std::string& voxelConfigKey() const { return m_voxelConfigKey; }
+    // Worker threads for background work (voxel generation/meshing). Set by the engine;
+    // null in headless tests, where that work runs immediately instead.
+    void setJobSystem(JobSystem* jobs) { m_jobs = jobs; }
+    JobSystem* jobSystem() const { return m_jobs; }
+
 private:
     EntityHandle allocateSlot(std::size_t denseIndex);
 
@@ -450,6 +472,9 @@ private:
     CameraState m_camera{};
     SkySettings m_sky{};
     TerrainSettings m_terrain{};
+    std::unique_ptr<VoxelWorld> m_voxels;
+    std::string m_voxelConfigKey;
+    JobSystem* m_jobs = nullptr;
 
     // Render interpolation bookkeeping
     CameraState m_cameraPrev{};

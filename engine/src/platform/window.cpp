@@ -12,6 +12,16 @@ namespace {
 
 Key translateSDLScancode(SDL_Scancode scancode) {
     switch (scancode) {
+        case SDL_SCANCODE_0: return Key::Num0;
+        case SDL_SCANCODE_1: return Key::Num1;
+        case SDL_SCANCODE_2: return Key::Num2;
+        case SDL_SCANCODE_3: return Key::Num3;
+        case SDL_SCANCODE_4: return Key::Num4;
+        case SDL_SCANCODE_5: return Key::Num5;
+        case SDL_SCANCODE_6: return Key::Num6;
+        case SDL_SCANCODE_7: return Key::Num7;
+        case SDL_SCANCODE_8: return Key::Num8;
+        case SDL_SCANCODE_9: return Key::Num9;
         case SDL_SCANCODE_A: return Key::A;
         case SDL_SCANCODE_B: return Key::B;
         case SDL_SCANCODE_C: return Key::C;
@@ -207,6 +217,15 @@ void Window::pollEvents(InputState& input) {
 void Window::swapBuffers() {
     if (m_window) {
         SDL_GL_SwapWindow(m_window);
+    }
+}
+
+void Window::setMouseLocked(bool locked) {
+    if (!m_window || locked == m_mouseLocked) return;
+    if (SDL_SetWindowRelativeMouseMode(m_window, locked)) {
+        m_mouseLocked = locked;
+    } else {
+        std::cerr << "[SAGE][Window] Could not " << (locked ? "lock" : "unlock") << " the mouse: " << SDL_GetError() << "\n";
     }
 }
 

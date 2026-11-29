@@ -3,14 +3,17 @@
 // ShaderLibrary: loads GLSL sources from engine/shaders/*.vert|*.frag, compiles & links
 // them with file-labelled error messages, and tracks file timestamps for hot reload.
 //
-// The source file is passed to OpenGL verbatim, so the line numbers in driver error
-// messages (e.g. NVIDIA's "0(123) : error ...") are line numbers in that file.
+// Shared code goes in *.glsl files pulled in with  #include "lighting.glsl"  (one level or
+// nested; each file is included once per shader). The library inserts #line directives, so
+// a driver error like NVIDIA's "1(42) : error ..." means line 42 of source 1; the error log
+// lists which file each source number is. Saving an included file hot-reloads every shader.
 
 #include "renderer/gl_functions.h"
 
 #include <filesystem>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace sage {
 
@@ -31,7 +34,9 @@ public:
 
 private:
     bool readSource(const std::string& file, std::string& out);
-    GLuint compile(GLenum type, const std::string& source, const std::string& file);
+    // Reads `file` and expands #include lines. `files` collects the source-number -> file map.
+    bool loadExpanded(const std::string& file, std::string& out, std::vector<std::string>& files, int depth);
+    GLuint compile(GLenum type, const std::string& source, const std::string& file, const std::vector<std::string>& files);
 
     std::filesystem::path m_dir;
     std::unordered_map<std::string, std::filesystem::file_time_type> m_fileTimes;

@@ -20,6 +20,8 @@ struct LuaHostCallbacks {
     std::function<void()> requestQuit;
     std::function<bool()> isUiCapturingKeyboard;
     std::function<bool()> isUiCapturingMouse;
+    std::function<void(bool)> setMouseLocked;    // Hide the cursor and report raw mouse motion (mouse look)
+    std::function<bool()> isMouseLocked;
 };
 
 // FiveM-style Lua scripting runtime powered by Lua 5.4 + sol2.
@@ -49,7 +51,9 @@ public:
     // resource, with the normal world/physics/camera/... API, print() captured, and the
     // usual 1 s watchdog. Expressions return their value ("world.getPosition('hero')").
     // Returns false (with the error in `output`) if it fails to compile or errors.
-    bool runSnippet(const std::string& code, std::string& output);
+    // `resource` (optional) runs the snippet inside that resource's environment, so it can
+    // read and change the game script's globals (e.g. "Player.x" in resources/shardfall).
+    bool runSnippet(const std::string& code, std::string& output, const std::string& resource = "");
     void shutdown();
 
     std::size_t activeResourceCount() const;

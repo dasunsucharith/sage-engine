@@ -12,6 +12,8 @@
 namespace sage {
 
 class World;
+class VoxelWorld;
+struct ChunkMeshUpdate;
 
 struct ClearColor {
     float r = 0.06f;
@@ -46,6 +48,15 @@ public:
     virtual void beginFrame(const ClearColor& clearColor) = 0;
     virtual void renderWorld(const World& world, float timeSeconds) = 0;
     virtual void endFrame() = 0;
+    // Voxel chunks: called once per frame (before renderWorld) with the meshes the voxel
+    // world finished since last frame. The renderer uploads them and keeps drawing its GPU
+    // copies until told otherwise. `voxels` null = no voxel world (drop everything).
+    virtual void syncVoxels(const VoxelWorld* voxels, std::vector<ChunkMeshUpdate>& updates) {
+        (void)voxels;
+        (void)updates;
+    }
+    // Global bevel strength for voxel block edges (graphics setting; 0 = flat, 1 = default).
+    virtual void setVoxelBevelStrength(float strength) { (void)strength; }
     // Tiled point-light culling (on by default). Off = every pixel loops over every light;
     // the image is identical either way, so this exists for A/B performance comparison.
     virtual void setLightTileCulling(bool enabled) { (void)enabled; }

@@ -33,6 +33,9 @@ public:
     void pollEvents(InputState& input);
     void swapBuffers();
     void setTitle(const std::string& title);
+    // Relative mouse mode: hidden cursor, unlimited motion (first-person mouse look).
+    void setMouseLocked(bool locked);
+    bool isMouseLocked() const { return m_mouseLocked; }
 
     // Optional raw SDL_Event hook (used by Dear ImGui's SDL3 backend)
     void setRawEventCallback(std::function<void(const void*)> callback);
@@ -60,6 +63,7 @@ private:
     bool m_shouldClose = false;
     bool m_wasResized = false;
     bool m_sdlVideoInitialized = false;
+    bool m_mouseLocked = false;
 };
 
 } // namespace sage
