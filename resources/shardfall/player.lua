@@ -55,8 +55,20 @@ end
 function Player.look()
     if not input.isMouseLocked() then return end
     local dx, dy = input.getMouseDelta()
-    Player.yaw = Player.yaw - dx * Player.mouseSensitivity
-    Player.pitch = clamp(Player.pitch - dy * Player.mouseSensitivity, -89.0, 89.0)
+    local sens = Player.mouseSensitivity * (settings.get("controls.mouseSensitivity") or 1.0)
+    if settings.get("controls.invertY") then dy = -dy end
+    Player.yaw = Player.yaw - dx * sens
+    Player.pitch = clamp(Player.pitch - dy * sens, -89.0, 89.0)
+end
+
+-- Sprint is either held, or (setting "Toggle sprint") switched on and off with each press.
+local sprintToggled = false
+local function sprinting()
+    if settings.get("controls.toggleSprint") then
+        if input.wasActionPressed("sprint") then sprintToggled = not sprintToggled end
+        return sprintToggled
+    end
+    return input.isActionDown("sprint")
 end
 
 function Player.update(dt)
@@ -65,27 +77,28 @@ function Player.update(dt)
     local fx, fz = math.sin(yr), math.cos(yr)
     local rx, rz = -math.cos(yr), math.sin(yr)
     local mx, mz = 0.0, 0.0
-    if input.isKeyDown("W") then mx, mz = mx + fx, mz + fz end
-    if input.isKeyDown("S") then mx, mz = mx - fx, mz - fz end
-    if input.isKeyDown("D") then mx, mz = mx + rx, mz + rz end
-    if input.isKeyDown("A") then mx, mz = mx - rx, mz - rz end
+    if input.isActionDown("forward") then mx, mz = mx + fx, mz + fz end
+    if input.isActionDown("back") then mx, mz = mx - fx, mz - fz end
+    if input.isActionDown("right") then mx, mz = mx + rx, mz + rz end
+    if input.isActionDown("left") then mx, mz = mx - rx, mz - rz end
     local len = math.sqrt(mx * mx + mz * mz)
     if len > 0.001 then mx, mz = mx / len, mz / len end
 
-    local sprint = input.isKeyDown("LeftShift")
+    local sprint = sprinting()
+    if len < 0.001 then sprintToggled = false end -- Stopping ends a toggled sprint
     local speed = Player.flying and Player.flySpeed * (sprint and 2.5 or 1.0)
         or (sprint and Player.sprintSpeed or Player.walkSpeed)
 
     local dy
     if Player.flying then
         local up = 0.0
-        if input.isKeyDown("Space") then up = up + 1.0 end
-        if input.isKeyDown("LeftControl") then up = up - 1.0 end
+        if input.isActionDown("jump") then up = up + 1.0 end
+        if input.isActionDown("descend") then up = up - 1.0 end
         Player.vy = up * speed
         dy = Player.vy * dt
     else
         Player.justJumped = false
-        if Player.onGround and input.isKeyDown("Space") then
+        if Player.onGround and input.isActionDown("jump") then
             Player.vy = Player.jumpSpeed
             Player.justJumped = true
         end
@@ -93,7 +106,8 @@ function Player.update(dt)
         dy = Player.vy * dt
     end
 
-    local step = (Player.onGround and not Player.flying) and Player.stepHeight or 0.0
+    local autoStep = settings.get("gameplay.autoStep") ~= false
+    local step = (autoStep and Player.onGround and not Player.flying) and Player.stepHeight or 0.0
     local r = voxel.moveBox(Player.x, Player.y, Player.z, Player.halfWidth, Player.height,
         mx * speed * dt, dy, mz * speed * dt, step)
 

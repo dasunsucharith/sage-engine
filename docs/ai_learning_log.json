@@ -178,6 +178,30 @@
       "version": "1.7.0+ (M1)",
       "domain": "Procedural assets",
       "lesson": "Code-built assets are reviewable and moddable: the voxel hero (node-per-limb glTF with rotation keyframes, no skin) and 95 material sounds (FFT-filtered noise grains for crunchy materials, click + decaying modes for stone/wood, inharmonic partials for crystal) are each one Python script. Check sounds you cannot hear with per-40 ms RMS envelopes and spectrograms; check models with a line-up preview scene from front and back."
+    },
+    {
+      "id": "L030",
+      "version": "1.7.0+ (M2)",
+      "domain": "Voxel streaming",
+      "lesson": "Chunks generated only as border padding were marked 'no mesh needed'. When the centre later moved so they came into view and all their neighbours already existed (hysteresis keeps them loaded), nothing ever re-requested a mesh: solid but invisible holes. Fix: on every centre change, re-queue every loaded in-range chunk whose meshedRevision != revision. Reproduce streaming bugs with a walk-around path test compared against a fresh load of the final spot (tests/test_voxel_world.cpp)."
+    },
+    {
+      "id": "L031",
+      "version": "1.7.0+ (M2)",
+      "domain": "Settings design",
+      "lesson": "Make player graphics settings UPPER LIMITS (renderer ANDs them with the game's sky flags) instead of writing them into world state: existing games keep their own effect choices and players' choices still win. Park values for not-yet-declared keys (games declare after the engine loads settings.json) and keep never-declared keys on save. Never read the player's settings file in --benchmark/--smoke-test."
+    },
+    {
+      "id": "L032",
+      "version": "1.7.0+ (M2)",
+      "domain": "Game UI",
+      "lesson": "RmlUi integration: alias FetchContent's freetype target to Freetype::Freetype (RmlUi's find_package is soft and checks the target); compile RmlUi's SDL3 + GL3 backends into the engine; subclass the GL3 renderer to load PNG via stb_image with premultiplied alpha; queue UI events for Lua instead of calling Lua from listeners. Gotchas: no user-agent stylesheet (declare display:block), form controls invisible until styled, Lato's family name is 'LatoLatin', hover padding needs box-sizing:border-box."
+    },
+    {
+      "id": "L033",
+      "version": "1.7.0+ (M2)",
+      "domain": "AI verification of menus",
+      "lesson": "An AI can test menus end-to-end if the engine can (1) draw the game UI into screenshots and (2) inject real SDL input events (SDL_PushEvent) at window pixel coordinates. 14 scripted checks (click settings, toggle, rebind via key capture, Escape cancel vs close, play/pause/resume) caught an Escape double-handling bug class before any human tried it."
     }
   ],
   "aaaRoadmapToSurpassRAGE": [

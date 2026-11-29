@@ -152,6 +152,36 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(miniaudio)
 
+# 11. FreeType 2.14 (font rasterizer for the game UI; optional compression/PNG support off)
+set(FT_DISABLE_ZLIB ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_BZIP2 ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_PNG ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_HARFBUZZ ON CACHE BOOL "" FORCE)
+set(FT_DISABLE_BROTLI ON CACHE BOOL "" FORCE)
+FetchContent_Declare(
+    freetype
+    URL https://github.com/freetype/freetype/archive/refs/tags/VER-2-14-3.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+FetchContent_MakeAvailable(freetype)
+if(NOT TARGET Freetype::Freetype)
+    add_library(Freetype::Freetype ALIAS freetype) # The name RmlUi looks for
+endif()
+
+# 12. RmlUi 6.3 (MIT): HTML/CSS-like game menus and HUDs (ADR 0004, docs/game_ui.md)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(RMLUI_SAMPLES OFF CACHE BOOL "" FORCE)
+set(RMLUI_FONT_ENGINE "freetype" CACHE STRING "" FORCE)
+set(RMLUI_PRECOMPILED_HEADERS OFF CACHE BOOL "" FORCE)
+set(RMLUI_LUA_BINDINGS OFF CACHE BOOL "" FORCE)
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(
+    rmlui
+    URL https://github.com/mikke89/RmlUi/archive/refs/tags/6.3.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+FetchContent_MakeAvailable(rmlui)
+
 find_package(OpenGL REQUIRED)
 
 # ------------------------------------------------------------------------------
@@ -175,9 +205,16 @@ add_library(sage_core STATIC
     engine/src/renderer/gl_voxel.cpp
     engine/src/scripting/lua_engine.cpp
     engine/src/scripting/lua_voxel_api.cpp
+    engine/src/scripting/lua_gameui_api.cpp
+    engine/src/ui/game_ui.cpp
+    # RmlUi's own SDL3 input and OpenGL 3 render backends (compiled into the engine)
+    ${rmlui_SOURCE_DIR}/Backends/RmlUi_Platform_SDL.cpp
+    ${rmlui_SOURCE_DIR}/Backends/RmlUi_Renderer_GL3.cpp
     engine/src/world/scene_loader.cpp
     engine/src/world/world.cpp
     engine/src/core/job_system.cpp
+    engine/src/core/settings.cpp
+    engine/src/platform/input_actions.cpp
     engine/src/voxel/block_registry.cpp
     engine/src/voxel/chunk.cpp
     engine/src/voxel/chunk_mesher.cpp
@@ -194,6 +231,7 @@ target_include_directories(sage_core
 
 target_include_directories(sage_core
     SYSTEM PRIVATE
+        ${rmlui_SOURCE_DIR}/Backends
         ${sol2_SOURCE_DIR}/include
         ${cgltf_SOURCE_DIR}
         ${stb_SOURCE_DIR}
@@ -204,6 +242,7 @@ target_compile_definitions(sage_core
     PRIVATE
         SOL_ALL_SAFETIES_ON=1
         GLM_FORCE_RADIANS
+        RMLUI_SDL_VERSION_MAJOR=3
     PUBLIC
         # Single source of truth for the engine version & build type: bump
         # project(VERSION ...) above and every log line, window title, scene
@@ -213,14 +252,16 @@ target_compile_definitions(sage_core
 )
 
 target_link_libraries(sage_core
+    PUBLIC
+        nlohmann_json::nlohmann_json # Header-only; used by public headers (settings, input actions)
     PRIVATE
         SDL3::SDL3-static
         OpenGL::GL
         lua_static
-        nlohmann_json::nlohmann_json
         glm::glm
         Jolt
         imgui_static
+        RmlUi::RmlUi
 )
 
 if(WIN32)
@@ -280,6 +321,9 @@ if(SAGE_BUILD_TESTS)
         tests/test_voxel_mesher.cpp
         tests/test_voxel_world.cpp
         tests/test_input_ticks.cpp
+        tests/test_settings.cpp
+        tests/test_input_actions.cpp
+        tests/test_lua_settings.cpp
     )
     target_include_directories(sage_tests SYSTEM PRIVATE ${doctest_SOURCE_DIR}) # SYSTEM: no warnings from doctest itself
     target_include_directories(sage_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)

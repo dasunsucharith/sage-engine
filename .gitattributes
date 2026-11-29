@@ -25,3 +25,7 @@ assets/**/*.tga   filter=lfs diff=lfs merge=lfs -text
 assets/**/*.hdr   filter=lfs diff=lfs merge=lfs -text
 assets/**/*.exr   filter=lfs diff=lfs merge=lfs -text
 assets/**/*.ktx2  filter=lfs diff=lfs merge=lfs -text
+
+# Fonts
+assets/**/*.ttf   filter=lfs diff=lfs merge=lfs -text
+assets/**/*.otf   filter=lfs diff=lfs merge=lfs -text

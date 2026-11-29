@@ -1,8 +1,10 @@
--- Shardfall (working title): Milestone 1 voxel test world.
+-- Shardfall (working title): gameplay for Milestones 1-2.
 --
 -- What you can do:   walk, sprint, jump, fly (F), break blocks (hold left mouse), place
 --                    blocks (right mouse), choose a block (1-9 / mouse wheel), switch
---                    first/third person (V), pause (Esc), debug info (F3).
+--                    first/third person (V), pause (Esc), debug info (F3). Every control
+--                    is an input ACTION (input.json) the player can rebind in Settings.
+-- Menus:             frontend.lua (main menu, loading, pause, settings) + ui/*.rml
 -- Design document:   docs/shardfall/game-design.md      Engine guide: docs/voxels.md
 --
 -- Block changes are REQUESTS (voxel.requestBreak / requestPlace). The engine's simulation
@@ -47,9 +49,21 @@ local function say(text)
     game.toast, game.toastTime = text, 2.5
 end
 
-local function setPaused(p)
-    game.paused = p
-    input.setMouseLocked(not p)
+-- Settings that need work when they change (fog follows the render distance, etc.).
+local applied = {}
+local function applyLiveSettings()
+    local rd = settings.get("graphics.renderDistance") or 8
+    if applied.rd ~= rd then
+        applied.rd = rd
+        local metres = rd * 16.0
+        world.setFog(metres * 0.42, metres * 1.02) -- Hide the edge of the loaded world
+    end
+    local tod = settings.get("gameplay.timeOfDay") or TIME_OF_DAY
+    if applied.tod ~= tod then
+        applied.tod = tod
+        world.setTimeOfDay(tod)
+        Sounds.startAmbience(tod)
+    end
 end
 
 local function actorTable()
@@ -70,14 +84,11 @@ function onStart()
     end
     -- The voxel world replaces the heightmap terrain and its grass field.
     world.setGrassEnabled(false)
-    world.setTimeOfDay(TIME_OF_DAY)
     -- First-person hands are only ~0.3 m from the eye: pull the near clip plane in.
     camera.setClipPlanes(0.06, 900.0)
+    -- Effect strengths. Whether each effect is on at all is the player's graphics setting.
     world.setBloom(true, 0.45)
     world.setGodRays(true, 0.35)
-    world.setSSAO(true)
-    world.setFXAA(true)
-    world.setCloudShadows(true)
 
     game.modelLoaded = sage.fileExists(PLAYER_MODEL)
     if game.modelLoaded then
@@ -91,12 +102,10 @@ function onStart()
         world.spawnModel("fp_arm", ARM_MODEL, 0, 60, 0)
         world.setVisible("fp_arm", false)
     end
-    Sounds.startAmbience(TIME_OF_DAY)
-    -- Wait above the spawn point until its chunks exist (see onTick).
-    camera.setPosition(0, 40, -12)
-    camera.setTarget(0, 20, 0)
+    game.thirdPerson = settings.get("gameplay.startCamera") == "third"
+    applyLiveSettings()
+    Frontend.init() -- Main menu over a slow flight across the world
     camera.cut()
-    setPaused(false)
 end
 
 local function updateCamera()
@@ -105,7 +114,7 @@ local function updateCamera()
     if not game.thirdPerson then
         camera.setPosition(ex, ey, ez)
         camera.setTarget(ex + dx, ey + dy, ez + dz)
-        camera.setFov(72)
+        camera.setFov(settings.get("graphics.fov") or 72)
         return
     end
     -- Over-the-shoulder camera that pulls in instead of clipping through blocks.
@@ -118,7 +127,7 @@ local function updateCamera()
     game.camDist = (want < game.camDist) and want or (game.camDist + (want - game.camDist) * 0.12)
     camera.setPosition(px - dx * game.camDist, py - dy * game.camDist, pz - dz * game.camDist)
     camera.setTarget(px + dx * 4.0, py + dy * 4.0, pz + dz * 4.0)
-    camera.setFov(70)
+    camera.setFov((settings.get("graphics.fov") or 72) - 2)
 end
 
 local function updateModel()
@@ -152,7 +161,8 @@ local function updateArm()
     local rx, rz = -math.cos(yr), math.sin(yr)           -- Right (horizontal)
     local ux, uy, uz = -rz * fy, rz * fx - rx * fz, rx * fy  -- Camera up = right x forward
     local bobT = sage.getTime() * 9.0
-    local bob = (Player.onGround and Player.speedNow > 0.4) and 0.012 or 0.0
+    local bobbing = settings.get("gameplay.viewBobbing") and not settings.get("accessibility.reduceMotion")
+    local bob = (bobbing and Player.onGround and Player.speedNow > 0.4) and 0.012 or 0.0
     local px = ex + rx * 0.31 - ux * 0.25 + fx * 0.02
     local py = ey - uy * 0.25 + fy * 0.02 + math.sin(bobT) * bob
     local pz = ez + rz * 0.31 - uz * 0.25 + fz * 0.02
@@ -181,16 +191,16 @@ local function handleBlocks(dt)
 
     game.breakTimer = math.max(0.0, game.breakTimer - dt)
     game.swingTimer = math.max(0.0, game.swingTimer - dt)
-    if input.isMouseDown("Left") and game.breakTimer <= 0.0 then
+    if input.isActionDown("break") and game.breakTimer <= 0.0 then
         if game.target then
             voxel.requestBreak(game.target.x, game.target.y, game.target.z, actorTable())
         end
         startSwing() -- Swing at the air too: it feels responsive
         game.breakTimer = BREAK_INTERVAL
     end
-    if not input.isMouseDown("Left") then game.breakTimer = 0.0 end
+    if not input.isActionDown("break") then game.breakTimer = 0.0 end
 
-    if game.target and input.wasMousePressed("Right") then
+    if game.target and input.wasActionPressed("place") then
         local t = game.target
         voxel.requestPlace(t.px, t.py, t.pz, HOTBAR[game.selected], actorTable())
         startSwing()
@@ -244,35 +254,50 @@ local function movementSounds()
     if Player.onGround then Sounds.footsteps(Player.movedThisTick, Player.sprinting) end
 end
 
+local function hideCharacter()
+    if game.modelLoaded then world.setVisible("player", false) end
+    if game.armLoaded then world.setVisible("fp_arm", false) end
+end
+
 function onTick(dt)
     if not voxel.isEnabled() then return end
     game.toastTime = math.max(0.0, game.toastTime - dt)
+    applyLiveSettings()
+    Frontend.update(dt)
+    local state = Frontend.state
 
-    if not game.ready then
+    if state == "menu" then
+        hideCharacter()
+        Frontend.menuCamera(dt)
+        return
+    end
+    if state == "loading" then
         -- Chunks stream in on worker threads; spawn once the ground under us exists.
-        if voxel.isAreaReady(0, voxel.surfaceY(0, 0), 0) then
+        local ready = voxel.isAreaReady(0, voxel.surfaceY(0, 0), 0)
+        Frontend.updateLoading(dt, ready)
+        if ready and not game.ready then
             Player.spawnAt(0.25, 0.25)
             game.ready = true
+        end
+        if game.ready and Frontend.loadingTime > 0.8 then
+            Frontend.setState("playing")
             camera.cut()
             say("Welcome to Aethel. Left click: break, right click: place, V: camera, F: fly")
+        else
+            Frontend.menuCamera(dt)
         end
         return
     end
+    if state ~= "playing" or Frontend.settingsOpen then return end
 
-    if input.wasKeyPressed("Escape") then
-        setPaused(not game.paused)
-        Sounds.ui("ui_click", 0.7)
-    end
-    if input.wasKeyPressed("F3") then game.showDebug = not game.showDebug end
-    if game.paused then return end
-
-    if input.wasKeyPressed("V") then
+    if input.wasActionPressed("debug") then game.showDebug = not game.showDebug end
+    if input.wasActionPressed("camera") then
         game.thirdPerson = not game.thirdPerson
         game.anim = ""
         camera.cut()
         Sounds.ui("toggle", 0.6, 1.1)
     end
-    if input.wasKeyPressed("F") then
+    if input.wasActionPressed("fly") then
         Player.flying = not Player.flying
         say(Player.flying and "Flying (Space up, Ctrl down)" or "Walking")
         Sounds.ui("toggle", 0.7, Player.flying and 1.25 or 0.85)
@@ -288,7 +313,7 @@ function onTick(dt)
 end
 
 -- ---------------------------------------------------------------------------------------
--- HUD (Dear ImGui overlay for now; the RmlUi menus arrive in Milestone 2)
+-- HUD (Dear ImGui overlay for now; it moves to RmlUi later in Milestone 2)
 -- ---------------------------------------------------------------------------------------
 local function drawHotbar(w, h)
     local slot, gap = 52, 6
@@ -312,20 +337,16 @@ end
 
 function onRenderUI()
     if not voxel.isEnabled() then return end
+    if Frontend.state ~= "playing" and Frontend.state ~= "paused" then return end
     local w, h = ui.getViewportSize()
     if ui.beginOverlay("shardfall_hud") then
-        if not game.ready then
-            local s = voxel.stats()
-            local text = string.format("Generating Aethel...  %d chunks", s.loadedChunks or 0)
-            local tw = ui.measureText(text, 1.6)
-            ui.drawText((w - tw) * 0.5, h * 0.5, text, 1, 1, 1, 0.95, 1.6)
-        else
+        do
             -- Crosshair
             local cx, cy = w * 0.5, h * 0.5
             local a = game.target and 0.95 or 0.55
             ui.drawLine(cx - 9, cy, cx + 9, cy, 1, 1, 1, a, 2)
             ui.drawLine(cx, cy - 9, cx, cy + 9, 1, 1, 1, a, 2)
-            if game.target and not game.paused then
+            if game.target and Frontend.state == "playing" and settings.get("gameplay.blockLabel") then
                 local label = game.target.name:gsub("_", " ")
                 ui.drawText(cx + 16, cy + 10, label, 1, 1, 1, 0.75, 0.9)
             end
@@ -355,28 +376,6 @@ function onRenderUI()
     end
     ui.endWindow()
 
-    if game.paused then
-        if ui.beginCenteredWindow("Shardfall - Paused", 320, 230) then
-            ui.setFontScale(1.3)
-            ui.textCentered("Paused")
-            ui.setFontScale(1.0)
-            ui.spacing()
-            if ui.button("Resume", 296, 38) then
-                Sounds.ui("ui_click", 0.7)
-                setPaused(false)
-            end
-            if ui.button(game.thirdPerson and "Camera: third person" or "Camera: first person", 296, 38) then
-                Sounds.ui("ui_click", 0.7)
-                game.thirdPerson = not game.thirdPerson
-                game.anim = ""
-                camera.cut()
-            end
-            if ui.button("Quit to desktop", 296, 38) then sage.quit() end
-            ui.spacing()
-            ui.textCentered("Menus & settings: Milestone 2")
-        end
-        ui.endWindow()
-    end
 end
 
 function onShutdown()

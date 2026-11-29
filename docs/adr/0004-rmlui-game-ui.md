@@ -1,6 +1,6 @@
 # 0004 — RmlUi for game menus and HUD
 
-* **Status:** Accepted (verify the upstream LICENSE file when the dependency is added)
+* **Status:** Accepted, implemented in M2 with RmlUi 6.3 (LICENSE.txt verified: MIT) and FreeType 2.14.3 (FreeType License). See [KB 035](../knowledge-base/035-settings-input-actions-and-game-ui.md).
 * **Date:** 2026-11-29
 * **Milestone:** M2
 

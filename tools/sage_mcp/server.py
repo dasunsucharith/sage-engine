@@ -147,7 +147,7 @@ def tool_launch_game(args):
 
 
 def tool_screenshot(args):
-    params = {"maxWidth": int(args.get("max_width", 1024)), "format": "jpg"}
+    params = {"maxWidth": int(args.get("max_width", 1024)), "format": "jpg", "ui": bool(args.get("include_ui", False))}
     if "camera_position" in args or "camera_target" in args:
         cam = {}
         if "camera_position" in args:
@@ -278,13 +278,15 @@ TOOLS = [
     },
     {
         "name": "screenshot",
-        "description": "Capture the 3D view (no UI overlay) and return it as an image you can see. Optionally "
-                       "render from a specific camera without moving the game camera.",
+        "description": "Capture the 3D view and return it as an image you can see. Optionally render from a "
+                       "specific camera without moving the game camera, and/or include the game's menus and HUD "
+                       "(include_ui). The F1 developer editor is never included.",
         "inputSchema": {"type": "object", "properties": {
             "camera_position": vec3_schema("[x, y, z] to render from"),
             "camera_target": vec3_schema("[x, y, z] to look at"),
             "fov": {"type": "number", "description": "Field of view in degrees"},
             "max_width": {"type": "integer", "description": "Max image width in pixels (default 1024)"},
+            "include_ui": {"type": "boolean", "description": "Also draw the game menus/HUD (RmlUi)"},
         }},
         "run": tool_screenshot,
     },
@@ -315,6 +317,19 @@ TOOLS = [
             "resource": {"type": "string", "description": "Optional: run inside this Lua resource's environment"},
         }, "required": ["code"]},
         "run": tool_run_lua,
+    },
+    {
+        "name": "send_input",
+        "description": "Simulate player input through the game's real input path: click at window pixel "
+                       "coordinates (e.g. menu buttons seen in a screenshot with include_ui), move the mouse, or "
+                       "press a key (SDL key names: Escape, W, Space, F3...). Take a screenshot afterwards.",
+        "inputSchema": {"type": "object", "properties": {
+            "click": vec3_schema("[x, y] window pixels") | {"minItems": 2, "maxItems": 2},
+            "button": {"type": "string", "enum": ["left", "right", "middle"]},
+            "move": vec3_schema("[x, y] window pixels") | {"minItems": 2, "maxItems": 2},
+            "key": {"type": "string"},
+        }},
+        "run": passthrough("input"),
     },
     {
         "name": "reload",

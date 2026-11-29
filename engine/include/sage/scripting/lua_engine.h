@@ -8,6 +8,9 @@
 namespace sage {
 
 class AudioEngine;
+class InputActions;
+class GameUI;
+class Settings;
 class InputState;
 class PhysicsWorld;
 class World;
@@ -42,6 +45,11 @@ public:
         LuaHostCallbacks callbacks);
 
     void setResourceFilter(const std::string& onlyResourceName);
+    // Player settings and the input action map (settings.* and input.*Action* in Lua).
+    // Resources may add to both with "settings" and "input" JSON files in their manifest.
+    void setSettings(Settings* settings, InputActions* actions);
+    // RmlUi game menus (gameui.* in Lua).
+    void setGameUI(GameUI* ui);
     bool reloadAll();
     void tick(double dt);
     void renderUI();

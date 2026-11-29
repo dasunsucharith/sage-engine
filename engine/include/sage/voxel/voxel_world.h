@@ -131,6 +131,8 @@ public:
 
     // ---- Streaming (main thread, once per frame) ----
     void setStreamingCenter(float x, float y, float z);
+    // Changes the drawn radius (chunks) at runtime, e.g. from the render distance setting.
+    void setViewDistance(int chunks);
     void update();
     // Runs update() and waits for workers until everything around the centre is generated
     // and meshed (loading screens, tests, benchmarks). Returns false on timeout.
@@ -157,6 +159,8 @@ public:
     float surfaceY(float x, float z) const;
 
     VoxelStats stats() const;
+    // True if the chunk is loaded and its current blocks have a mesh with geometry.
+    bool chunkHasMesh(const ChunkCoord& c) const;
 
 private:
     struct Slot {
@@ -186,6 +190,7 @@ private:
     void scheduleMeshing();
     void integrateMeshes();
     void unloadFarChunks();
+    void requeueUnmeshedInRange();
     void markDirtyAround(const BlockPos& p);
     void markNeighboursDirty(const ChunkCoord& c);
     bool neighboursReady(const ChunkCoord& c) const;

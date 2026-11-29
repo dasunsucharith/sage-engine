@@ -1,0 +1,17 @@
+{
+  "_comment": "Shardfall's rebindable controls. Players change them in Settings > Controls; their changes are saved in settings.json. Binding names: key names as in input.isKeyDown, or MouseLeft / MouseRight / MouseMiddle. See docs/settings_and_input.md.",
+  "actions": [
+    { "name": "forward", "label": "Move forward", "category": "Movement", "bindings": ["W", "Up"] },
+    { "name": "back", "label": "Move back", "category": "Movement", "bindings": ["S", "Down"] },
+    { "name": "left", "label": "Move left", "category": "Movement", "bindings": ["A", "Left"] },
+    { "name": "right", "label": "Move right", "category": "Movement", "bindings": ["D", "Right"] },
+    { "name": "jump", "label": "Jump / fly up", "category": "Movement", "bindings": ["Space"] },
+    { "name": "sprint", "label": "Sprint", "category": "Movement", "bindings": ["LeftShift"] },
+    { "name": "descend", "label": "Fly down", "category": "Movement", "bindings": ["LeftControl"] },
+    { "name": "break", "label": "Break block", "category": "Actions", "bindings": ["MouseLeft"] },
+    { "name": "place", "label": "Place block", "category": "Actions", "bindings": ["MouseRight"] },
+    { "name": "camera", "label": "Switch camera (1st/3rd person)", "category": "Actions", "bindings": ["V"] },
+    { "name": "fly", "label": "Toggle flying", "category": "Actions", "bindings": ["F"] },
+    { "name": "debug", "label": "Debug info", "category": "Actions", "bindings": ["F3"] }
+  ]
+}

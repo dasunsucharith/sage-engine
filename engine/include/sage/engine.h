@@ -2,15 +2,18 @@
 
 #include "sage/audio/audio_engine.h"
 #include "sage/core/job_system.h"
+#include "sage/core/settings.h"
 #include "sage/editor/editor_ui.h"
 #include "sage/physics/physics_world.h"
 #include "sage/platform/input.h"
+#include "sage/platform/input_actions.h"
 #include "sage/platform/window.h"
 #include "sage/profiling/profiler.h"
 #include "sage/remote/log_buffer.h"
 #include "sage/remote/remote_server.h"
 #include "sage/renderer/renderer.h"
 #include "sage/scripting/lua_engine.h"
+#include "sage/ui/game_ui.h"
 #include "sage/world/world.h"
 
 #include <cstdint>
@@ -38,6 +41,9 @@ struct EngineConfig {
     std::filesystem::path scenePath = "scenes/stunt_city.json";
     std::string onlyResource;          // Optional: load only this single Lua resource (e.g., --resource survival_game)
     std::filesystem::path screenshotPath; // Optional: save a PNG of the 3D rendered frame on exit
+    bool screenshotIncludesUi = false;     // --screenshot-ui: also draw the game UI (RmlUi) into it
+    std::string gameId = "sage";       // Folder name for this game's settings (per-user data folder)
+    std::filesystem::path settingsPath; // Optional: use this settings.json instead (--settings <file>)
     bool overrideCamera = false;
     Vec3 overrideCamPos{};
     Vec3 overrideCamTarget{};
@@ -63,6 +69,8 @@ private:
     void writeSessionTelemetry(int totalFrames, double totalSeconds) const;
     void recordGpuPassTimings();
     void updateVoxels(); // Streaming + mesh hand-off, once per frame (docs/voxels.md)
+    void applySettings(bool force); // Pushes changed settings to window/renderer/audio/voxels
+    void saveSettings();
 
     // Remote control (MCP bridge), see engine_remote.cpp and docs/mcp.md
     void processRemoteCommands();
@@ -83,6 +91,7 @@ private:
     PhysicsWorld m_physics;
     AudioEngine m_audio;
     EditorUI m_editor;
+    GameUI m_gameUI; // RmlUi menus/HUD (docs/game_ui.md)
     LuaEngine m_lua;
     std::unique_ptr<Renderer> m_renderer;
 
@@ -120,6 +129,15 @@ private:
     float m_interpAlpha = 1.0f;        // accumulator / fixedTimeStep, blend factor for render interpolation
 
     double m_voxelInitialLoadMs = 0.0;
+
+    // Player settings and input actions (docs/settings_and_input.md)
+    Settings m_settings;
+    InputActions m_actions;
+    std::filesystem::path m_settingsPath;
+    bool m_settingsPersist = false;      // false in --benchmark/--smoke-test: always defaults, never saved
+    std::uint64_t m_appliedSettingsRevision = ~0ull;
+    std::uint64_t m_appliedVoxelInstance = 0;
+    double m_settingsSaveTimer = 0.0;
 
     RemoteServer m_remote;
     LogBuffer m_logs;

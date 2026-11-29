@@ -48,6 +48,8 @@ The `sage` MCP server ([`docs/mcp.md`](docs/mcp.md), registered in [`.mcp.json`]
 * After editing a scene, Lua script or shader, call `reload` (shaders reload on save automatically), then `screenshot` from a relevant viewpoint.
 * After a gameplay change, check `get_logs` with `errors_only` and test it with `run_lua`.
 * Place objects with `spawn` (+ `snap_to_ground`), check them visually, then write the final positions into the scene JSON so they persist.
+* For menus/HUDs: `screenshot` with `include_ui: true` to see them, `send_input` to click buttons and press keys like a player, and `run_lua` with `resource` to read the game's state. Menus are RML/RCSS files that hot-reload ([`docs/game_ui.md`](docs/game_ui.md)).
+* Gameplay scripts should read rebindable **actions** (`input.isActionDown("jump")`) and the player's **settings** (`settings.get("graphics.fov")`) rather than hard-coded keys and values ([`docs/settings_and_input.md`](docs/settings_and_input.md)).
 
 ## 5. Knowledge Base & AI Self-Learning Protocol
 

@@ -12,6 +12,8 @@
 #include <iomanip>
 #include <iostream>
 #include <sstream>
+#include <chrono>
+#include <thread>
 
 namespace sage {
 
@@ -146,11 +148,28 @@ bool Engine::initialize() {
               << " (VSync: " << (m_config.vsync ? "ON" : "OFF") << ")\n";
     std::cout << "========================================\n";
 
+    // Settings first: they decide VSync and more. Measured runs ignore the player's file so
+    // benchmarks are reproducible on any machine.
+    declareEngineSettings(m_settings);
+    m_settingsPersist = (m_config.maxFrames == 0);
+    if (m_settingsPersist) {
+        m_settingsPath = m_config.settingsPath;
+        if (m_settingsPath.empty()) {
+            const std::string dir = Window::userDataDirectory(m_config.gameId);
+            if (!dir.empty()) m_settingsPath = fs::path(dir) / "settings.json";
+        }
+        if (!m_settingsPath.empty()) {
+            m_settings.load(m_settingsPath);
+            std::cout << "[SAGE][Settings] " << m_settingsPath.string() << "\n";
+        }
+    }
+    if (!m_config.vsync) m_settings.setOverride("graphics.vsync", false); // --no-vsync / --benchmark
+
     WindowConfig windowConfig;
     windowConfig.title = m_config.appName;
     windowConfig.width = m_config.windowWidth;
     windowConfig.height = m_config.windowHeight;
-    windowConfig.vsync = m_config.vsync;
+    windowConfig.vsync = m_settings.getBool("graphics.vsync");
     windowConfig.resizable = true;
 
     if (!m_window.initialize(windowConfig)) {
@@ -189,11 +208,16 @@ bool Engine::initialize() {
     m_audio.initialize(m_config.silentAudio);
     m_audio.setAssetRoot(m_projectRoot);
 
-    if (m_editor.initialize(m_window)) {
-        m_window.setRawEventCallback([this](const void* sdlEvent) {
-            m_editor.processEvent(sdlEvent);
-        });
-    }
+    m_gameUI.initialize(m_window, m_projectRoot); // Logs and carries on if RmlUi can't start
+    m_gameUI.setScale(m_settings.getFloat("accessibility.uiScale", 1.0f));
+    const bool editorReady = m_editor.initialize(m_window);
+    m_window.setRawEventCallback([this, editorReady](const void* sdlEvent) {
+        // The F1 editor gets first pick; game menus get everything else.
+        if (editorReady) m_editor.processEvent(sdlEvent);
+        if (!(editorReady && (m_editor.wantsCaptureMouse() || m_editor.wantsCaptureKeyboard()))) {
+            m_gameUI.processEvent(sdlEvent);
+        }
+    });
 
     m_startTime = Window::getTimeSeconds();
 
@@ -222,6 +246,7 @@ bool Engine::initialize() {
         return Window::getTimeSeconds() - m_startTime;
     };
     callbacks.beforeResourcesStart = [this]() {
+        m_gameUI.closeAll(); // Scripts reopen their menus in onStart
         if (!m_resolvedScenePath.empty() && fs::exists(m_resolvedScenePath)) {
             SceneLoader::loadFromFile(m_resolvedScenePath, m_world, &m_physics);
         }
@@ -233,7 +258,7 @@ bool Engine::initialize() {
         return m_editor.wantsCaptureKeyboard();
     };
     callbacks.isUiCapturingMouse = [this]() -> bool {
-        return m_editor.wantsCaptureMouse();
+        return m_editor.wantsCaptureMouse() || m_gameUI.wantsMouse();
     };
     callbacks.setMouseLocked = [this](bool locked) {
         m_window.setMouseLocked(locked);
@@ -243,6 +268,8 @@ bool Engine::initialize() {
     };
 
     m_lua.setResourceFilter(m_config.onlyResource);
+    m_lua.setSettings(&m_settings, &m_actions);
+    m_lua.setGameUI(&m_gameUI);
     m_lua.initialize(resolvedResources, m_world, m_physics, m_audio, m_input, std::move(callbacks));
     if (m_renderer) {
         // Pre-warm all scene & Lua .glb models, 3D terrain & instanced grass BEFORE Frame 1 (eliminates v1.3 226ms hitch!)
@@ -255,9 +282,11 @@ bool Engine::initialize() {
 }
 
 void Engine::shutdown() {
+    saveSettings();
     m_remote.stop();
     m_lua.shutdown();
     m_window.setRawEventCallback(nullptr);
+    m_gameUI.shutdown();
     m_editor.shutdown();
     m_audio.shutdown();
     m_physics.shutdown();
@@ -278,6 +307,10 @@ void Engine::fixedTick(double dt) {
         CpuScope scope(m_cpuProfiler, "animation");
         m_world.captureTickSnapshot();
     }
+    // "Press a key to rebind": the next key/button press becomes the binding.
+    if (m_actions.isCapturing() && m_actions.updateCapture(m_input)) {
+        m_settings.setSection("bindings", m_actions.saveOverrides());
+    }
     if (!m_freeFlyMode) {
         CpuScope scope(m_cpuProfiler, "lua");
         m_lua.tick(dt);
@@ -297,6 +330,48 @@ void Engine::fixedTick(double dt) {
         m_world.updateAnimations(static_cast<float>(dt));
     }
     m_simTime += dt;
+}
+
+void Engine::applySettings(bool force) {
+    VoxelWorld* voxels = m_world.voxels();
+    const std::uint64_t voxelInstance = voxels ? voxels->instanceId() : 0;
+    if (!force && m_settings.revision() == m_appliedSettingsRevision && voxelInstance == m_appliedVoxelInstance) return;
+    m_appliedSettingsRevision = m_settings.revision();
+    m_appliedVoxelInstance = voxelInstance;
+    const Settings& s = m_settings;
+
+    m_window.setVSync(s.getBool("graphics.vsync"));
+    if (m_config.maxFrames == 0) m_window.setDisplayMode(s.getString("graphics.displayMode"));
+    if (m_renderer) {
+        GraphicsOptions g;
+        g.shadows = s.getBool("graphics.shadows", true);
+        g.ssao = s.getBool("graphics.ssao", true);
+        g.ssr = s.getBool("graphics.ssr", true);
+        g.bloom = s.getBool("graphics.bloom", true);
+        g.godRays = s.getBool("graphics.godRays", true);
+        g.fxaa = s.getBool("graphics.fxaa", true);
+        g.cloudShadows = s.getBool("graphics.cloudShadows", true);
+        g.brightness = s.getFloat("graphics.brightness", 1.0f);
+        m_renderer->setGraphicsOptions(g);
+        m_renderer->setVoxelBevelStrength(s.getFloat("graphics.bevelStrength", 1.0f));
+        m_renderer->setVoxelNormalMapStrength(s.getFloat("graphics.normalMaps", 1.0f));
+    }
+    if (voxels) voxels->setViewDistance(s.getInt("graphics.renderDistance", 8));
+    m_audio.setMasterVolume(s.getFloat("audio.master", 0.9f));
+    m_audio.setBusVolume(AudioEngine::Bus::Effects, s.getFloat("audio.effects", 1.0f));
+    m_audio.setBusVolume(AudioEngine::Bus::Ambience, s.getFloat("audio.ambience", 0.8f));
+    m_audio.setBusVolume(AudioEngine::Bus::Ui, s.getFloat("audio.ui", 0.8f));
+    m_gameUI.setScale(s.getFloat("accessibility.uiScale", 1.0f));
+}
+
+void Engine::saveSettings() {
+    if (!m_settingsPersist || m_settingsPath.empty() || !m_settings.dirty()) return;
+    std::string error;
+    if (m_settings.save(m_settingsPath, &error)) {
+        m_settings.markSaved();
+    } else {
+        std::cerr << "[SAGE][Settings] Could not save settings: " << error << "\n";
+    }
 }
 
 void Engine::updateVoxels() {
@@ -342,11 +417,18 @@ void Engine::render(double elapsedSeconds) {
         m_world.camera().target = m_config.overrideCamTarget;
     }
     const ClearColor clearColor{0.05f, 0.07f, 0.11f, 1.0f};
+    applySettings(false);
     updateVoxels();
     renderWorldInterpolated(clearColor, elapsedSeconds);
 
     if (!m_config.screenshotPath.empty() && m_config.maxFrames > 0) {
         // Captured on the final frame right before ImGui overlay so 3D world is 100% unobstructed!
+    }
+
+    {
+        CpuScope scope(m_cpuProfiler, "gameUi");
+        m_gameUI.update();
+        m_gameUI.render();
     }
 
     EditorStats stats;
@@ -731,6 +813,7 @@ int Engine::run() {
 
         if (m_window.wasResized()) {
             m_renderer->onResize(m_window.width(), m_window.height());
+            m_gameUI.setViewport(m_window.width(), m_window.height());
             m_window.clearResizedFlag();
         }
 
@@ -767,6 +850,7 @@ int Engine::run() {
         if (hotReloadTimer >= kHotReloadInterval) {
             hotReloadTimer = 0.0;
             CpuScope scope(m_cpuProfiler, "hotReload");
+            m_gameUI.checkHotReload();
             if (!checkSceneHotReload() && m_lua.checkHotReload()) {
                 m_scriptTitle.clear();
             }
@@ -783,6 +867,18 @@ int Engine::run() {
             accumulator -= m_config.fixedTimeStep;
         }
 
+        // Settings housekeeping: save ~1 s after the last change; mute in the background.
+        if (m_settings.dirty()) {
+            m_settingsSaveTimer += frameDelta;
+            if (m_settingsSaveTimer > 1.0) {
+                saveSettings();
+                m_settingsSaveTimer = 0.0;
+            }
+        }
+        if (!m_config.silentAudio) {
+            m_audio.setMuted(m_settings.getBool("audio.muteUnfocused", true) && !m_window.hasFocus());
+        }
+
         // (GPU pass timings are read a few frames late, see recordGpuPassTimings)
         // Shader time = simulation time + the not-yet-simulated remainder, so GPU water waves
         // stay in lock-step with the CPU buoyancy samples while still animating smoothly.
@@ -790,6 +886,18 @@ int Engine::run() {
         // How far we are between the last tick and the next one (0..1) for render interpolation.
         m_interpAlpha = static_cast<float>(accumulator / m_config.fixedTimeStep);
         render(m_renderTime);
+
+        // Frame rate limit (setting graphics.fpsLimit; 0 = off). Sleep most of the remaining
+        // time, then spin the last ~1.5 ms for an even frame pace. Never in measured runs.
+        if (const int fpsLimit = m_settings.getInt("graphics.fpsLimit", 0); fpsLimit > 0 && m_config.maxFrames == 0) {
+            CpuScope scope(m_cpuProfiler, "fpsLimit");
+            const double target = 1.0 / static_cast<double>(fpsLimit);
+            for (double elapsed = Window::getTimeSeconds() - currentTime; elapsed < target;
+                 elapsed = Window::getTimeSeconds() - currentTime) {
+                const double remaining = target - elapsed;
+                if (remaining > 0.002) std::this_thread::sleep_for(std::chrono::microseconds(static_cast<long long>((remaining - 0.0015) * 1e6)));
+            }
+        }
 
         m_cpuProfiler.endFrame();
         processRemoteCommands(); // Remote/MCP commands run here: between frames, on the main thread
@@ -800,6 +908,7 @@ int Engine::run() {
         if (!m_config.screenshotPath.empty() && m_config.maxFrames > 0 && totalFrames == m_config.maxFrames) {
             // Re-render pure 3D world cleanly (no MENU overlay) & read back exact backbuffer PNG!
             renderWorldInterpolated({0.05f, 0.07f, 0.11f, 1.0f}, m_renderTime);
+            if (m_config.screenshotIncludesUi) m_gameUI.render();
             m_renderer->captureScreenshot(m_config.screenshotPath);
         }
         ++fpsFrames;

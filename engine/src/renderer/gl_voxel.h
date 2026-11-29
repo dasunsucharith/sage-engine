@@ -63,6 +63,7 @@ struct VoxelLightingFrame {
 class VoxelRenderer {
 public:
     static constexpr int kBlockTextureUnit = 9;
+    static constexpr int kBlockNormalUnit = 10;
 
     // Program handles are filled in by the renderer's shader builder (hot reload aware).
     GLuint& program() { return m_program; }
@@ -84,6 +85,7 @@ public:
     int drawOpaque(const VoxelLightingFrame& frame, const glm::vec4 frustumPlanes[6], int& culled);
 
     void setBevelStrength(float s) { m_bevelStrength = s; }
+    void setNormalMapStrength(float s) { m_normalStrength = s; }
     std::size_t chunkCount() const { return m_chunks.size(); }
     std::size_t quadCount() const { return m_totalQuads; }
 
@@ -106,12 +108,14 @@ private:
     std::uint64_t m_worldInstance = 0;
     GLuint m_indexBuffer = 0;
     GLuint m_textureArray = 0;
+    GLuint m_normalArray = 0;    // <name>_n.png normal maps (flat where missing)
+    float m_normalStrength = 1.0f;
     float m_bevelStrength = 1.0f;
 
     GLuint m_program = 0;
     GLuint m_shadowProgram = 0;
     struct Loc {
-        GLint viewProj = -1, chunkOrigin = -1, blockTextures = -1, bevelStrength = -1, wetness = -1, time = -1,
+        GLint viewProj = -1, chunkOrigin = -1, blockTextures = -1, blockNormals = -1, normalStrength = -1, bevelStrength = -1, wetness = -1, time = -1,
               cloudShadows = -1, shadowsEnabled = -1, lvp[3] = {-1, -1, -1}, shadowMap[3] = {-1, -1, -1},
               shadowTexel = -1, cameraPos = -1, sunDir = -1, sunColor = -1, skyZenith = -1, skyHorizon = -1,
               groundAmbient = -1, ambientIntensity = -1, fogStart = -1, fogEnd = -1, pointCount = -1, pointPos = -1,

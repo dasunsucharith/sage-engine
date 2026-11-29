@@ -298,3 +298,39 @@ TEST_CASE("scene JSON creates a voxel world and keeps it across an identical rel
     REQUIRE(SceneLoader::loadFromFile(none, world));
     CHECK(world.voxels() == nullptr);
 }
+
+TEST_CASE("walking away and back never leaves loaded chunks without a mesh") {
+    // Regression: chunks generated in the outer (padding) ring were marked "no mesh needed".
+    // When the player later walked toward them and all their neighbours already existed,
+    // nothing re-requested a mesh, leaving holes the player could stand on but not see.
+    auto reg = testRegistry();
+    std::string error;
+    HillsGeneratorSettings hs;
+    hs.seed = 7;
+    VoxelWorldConfig cfg;
+    cfg.viewDistance = 3;
+    cfg.minChunkY = -1;
+    cfg.maxChunkY = 2;
+    VoxelWorld w(reg, createHillsGenerator(hs, *reg, error), cfg, nullptr);
+    const float path[][2] = {{0, 0}, {40, 0}, {40, 40}, {0, 40}, {-20, 10}, {0, 0}, {16, 0}, {32, 0}, {16, 0}};
+    for (const auto& p : path) {
+        w.setStreamingCenter(p[0], 0.0f, p[1]);
+        REQUIRE(w.finishLoading(20.0));
+        w.takeMeshUpdates();
+    }
+    // Compare with a world that loaded the final spot directly.
+    VoxelWorld fresh(reg, createHillsGenerator(hs, *reg, error), cfg, nullptr);
+    fresh.setStreamingCenter(16.0f, 0.0f, 0.0f);
+    REQUIRE(fresh.finishLoading(20.0));
+    int missing = 0;
+    for (int y = cfg.minChunkY; y <= cfg.maxChunkY; ++y)
+        for (int z = -4; z <= 4; ++z)
+            for (int x = -3; x <= 5; ++x) {
+                const ChunkCoord c{x, y, z};
+                const int dx = x - 1, dz = z; // Centre chunk is x = 1 (16 m)
+                if (dx * dx + dz * dz > cfg.viewDistance * cfg.viewDistance) continue;
+                if (fresh.chunkHasMesh(c) && !w.chunkHasMesh(c)) ++missing;
+            }
+    CHECK(missing == 0);
+    CHECK(w.stats().totalQuads >= fresh.stats().totalQuads);
+}

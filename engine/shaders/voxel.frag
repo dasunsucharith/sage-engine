@@ -19,6 +19,8 @@ flat in float vRoughness;
 flat in float vEmissive;
 
 uniform sampler2DArray uBlockTextures;
+uniform sampler2DArray uBlockNormals;  // <name>_n.png normal maps (flat where missing)
+uniform float uNormalStrength;         // 0 = ignore normal maps, 1 = as authored
 uniform float uBevelStrength;   // Global multiplier (graphics setting), 0 = flat
 uniform float uWetness;
 
@@ -43,21 +45,30 @@ void main() {
 
     // In-plane axes (world) and texture coordinates. Side textures keep "up" pointing up and
     // are never mirrored when seen from outside the block.
+    // T and B point along +u and +v of the texture: the normal map's x and y axes.
     vec3 axA;
     vec3 axB;
     vec2 uv;
+    vec3 T;
+    vec3 B;
     if (axis == 0) {
         axA = vec3(0.0, 0.0, 1.0);
         axB = vec3(0.0, 1.0, 0.0);
         uv = vec2(-s * bp.z, -bp.y);
+        T = vec3(0.0, 0.0, -s);
+        B = vec3(0.0, -1.0, 0.0);
     } else if (axis == 1) {
         axA = vec3(1.0, 0.0, 0.0);
         axB = vec3(0.0, 0.0, 1.0);
         uv = vec2(bp.x, s * bp.z);
+        T = vec3(1.0, 0.0, 0.0);
+        B = vec3(0.0, 0.0, s);
     } else {
         axA = vec3(1.0, 0.0, 0.0);
         axB = vec3(0.0, 1.0, 0.0);
         uv = vec2(s * bp.x, -bp.y);
+        T = vec3(s, 0.0, 0.0);
+        B = vec3(0.0, -1.0, 0.0);
     }
     float pa = dot(bp, axA);
     float pb = dot(bp, axB);
@@ -72,6 +83,11 @@ void main() {
     float tb = bevelProfile(local.y, kBevelWidth);
     vec3 N = normalize(Nf + (axA * ta + axB * tb) * (0.95 * strength));
     float edgeMask = max(abs(ta), abs(tb));
+
+    // Surface detail from the normal map (cracks, mortar, bark...), on top of the bevel.
+    vec3 nm = texture(uBlockNormals, vec3(uv, float(vLayer))).xyz * 2.0 - 1.0;
+    nm.xy *= uNormalStrength;
+    N = normalize(T * nm.x + B * nm.y + N * max(nm.z, 0.05));
 
     vec4 texel = texture(uBlockTextures, vec3(uv, float(vLayer)));
     vec3 albedo = pow(texel.rgb, vec3(2.2));

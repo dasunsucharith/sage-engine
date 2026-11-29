@@ -19,6 +19,8 @@
 | [**Lua API Reference**](docs/lua_api.md) | Complete reference for `sage`, `input`, `world`, `camera`, `physics`, `audio`, and `ui` namespaces |
 | [**Engine Architecture**](docs/architecture.md) | C++20 subsystem map, graphics/physics/audio pipelines, and design principles |
 | [**Voxel Worlds (Block Games)**](docs/voxels.md) | Small beveled blocks, worker-thread streaming, break/place, voxel characters and material sounds: all from JSON, PNGs and Lua. Try `sage.exe --shardfall` |
+| [**Game Menus (RmlUi)**](docs/game_ui.md) | Main menus, settings screens and HUDs written as RML/RCSS (HTML/CSS-like) files, hot-reloaded and driven from Lua |
+| [**Settings & Rebindable Controls**](docs/settings_and_input.md) | Typed player options saved to settings.json (presets, volume buses, graphics limits) and input actions players can rebind |
 | [**Shardfall (flagship game) & Roadmap**](docs/shardfall/README.md) | The voxel survival adventure being built on SAGE, its design document, and the joint engine + game [roadmap](docs/roadmap.md) |
 | [**Architecture Decision Records**](docs/adr/README.md) | Why each major technical choice was made (block size, world layout, multiplayer-ready design, UI library, saves) |
 | [**Living Knowledge Base**](docs/knowledge-base/README.md) | Plain-English + deep-dive engineering journal covering every technique we research and build |

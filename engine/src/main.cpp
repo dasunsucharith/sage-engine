@@ -59,12 +59,16 @@ int main(int argc, char* argv[]) {
         } else if (arg == "--survival") {
             config.scenePath = "scenes/survival_island.json";
             config.onlyResource = "survival_game";
+            config.gameId = "echo_island";
             config.appName = std::string("Wild Frontier: Echo Island (SAGE Engine v") + sage::kEngineVersion + ")";
         } else if (arg == "--shardfall") {
             // Shardfall (working title): the voxel game developed alongside the engine.
             config.scenePath = "scenes/shardfall.json";
             config.onlyResource = "shardfall";
+            config.gameId = "shardfall";
             config.appName = std::string("Shardfall (SAGE Engine v") + sage::kEngineVersion + ")";
+        } else if (arg == "--settings" && i + 1 < argc) {
+            config.settingsPath = argv[++i]; // Use this settings.json (tests, portable installs)
         } else if (arg == "--mute") {
             config.silentAudio = true;
         } else if (arg == "--no-vsync") {
@@ -99,6 +103,9 @@ int main(int argc, char* argv[]) {
             config.renderInterpolation = false;
         } else if (arg == "--screenshot" && i + 1 < argc) {
             config.screenshotPath = argv[++i];
+        } else if (arg == "--screenshot-ui" && i + 1 < argc) {
+            config.screenshotPath = argv[++i]; // Like --screenshot, but includes the game menus/HUD
+            config.screenshotIncludesUi = true;
         } else if (arg == "--cam" && i + 6 < argc) {
             try {
                 config.overrideCamPos = {std::stof(argv[i + 1]), std::stof(argv[i + 2]), std::stof(argv[i + 3])};

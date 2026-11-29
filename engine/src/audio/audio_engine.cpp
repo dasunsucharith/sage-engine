@@ -91,7 +91,9 @@ struct AudioEngine::Impl {
         ma_sound sound{};
         std::string path;
         bool active = false;
+        float baseVolume = 1.0f; // Before the ambience bus
     };
+    std::atomic<float> busVolumes[3] = {1.0f, 1.0f, 1.0f}; // Effects, Ambience, Ui
     AmbientLoopSlot ambientLoops[kMaxAmbientLoops]{};
     std::vector<float> fileMixScratch;
 
@@ -620,7 +622,32 @@ void AudioEngine::setAssetRoot(const std::filesystem::path& assetRoot) {
     }
 }
 
+void AudioEngine::setBusVolume(Bus bus, float volume01) {
+    if (!m_impl) return;
+    const int b = static_cast<int>(bus);
+    m_impl->busVolumes[b].store(std::clamp(volume01, 0.0f, 1.0f), std::memory_order_relaxed);
+    if (bus == Bus::Ambience && m_impl->fileEngineReady) {
+        // Loops already playing follow the new volume immediately.
+        std::lock_guard<std::mutex> lock(m_impl->fileEngineMutex);
+        for (auto& amb : m_impl->ambientLoops) {
+            if (amb.active) ma_sound_set_volume(&amb.sound, amb.baseVolume * volume01);
+        }
+    }
+}
+
+float AudioEngine::busVolume(Bus bus) const {
+    return m_impl ? m_impl->busVolumes[static_cast<int>(bus)].load(std::memory_order_relaxed) : 1.0f;
+}
+
+bool AudioEngine::playUi(const std::string& relPath, float volume, float pitch) {
+    if (!m_impl) return false;
+    // playSfx applies the effects bus; undo it and apply the UI bus instead.
+    const float fx = std::max(busVolume(Bus::Effects), 0.0001f);
+    return playSfx(relPath, volume * busVolume(Bus::Ui) / fx, pitch);
+}
+
 bool AudioEngine::playSfx(const std::string& relPath, float volume, float pitch) {
+    volume *= busVolume(Bus::Effects);
     if (!m_impl || !m_impl->fileEngineReady || relPath.empty()) return false;
     const std::filesystem::path fullPath = m_impl->resolveAudioPath(relPath);
     if (!std::filesystem::exists(fullPath)) return false;
@@ -659,6 +686,7 @@ bool AudioEngine::playSfx3D(
     float minDist,
     float maxDist,
     float pitch) {
+    volume *= busVolume(Bus::Effects);
     if (!m_impl || !m_impl->fileEngineReady || relPath.empty()) return false;
     const std::filesystem::path fullPath = m_impl->resolveAudioPath(relPath);
     if (!std::filesystem::exists(fullPath)) return false;
@@ -714,7 +742,8 @@ bool AudioEngine::setAmbientLoop(
         return true;
     }
 
-    const float clampedVol = std::clamp(volume, 0.0f, 2.0f);
+    amb.baseVolume = std::clamp(volume, 0.0f, 2.0f);
+    const float clampedVol = amb.baseVolume * m_impl->busVolumes[static_cast<int>(Bus::Ambience)].load(std::memory_order_relaxed);
     if (!amb.active || amb.path != relPath) {
         const std::filesystem::path fullPath = m_impl->resolveAudioPath(relPath);
         if (!std::filesystem::exists(fullPath)) return false;

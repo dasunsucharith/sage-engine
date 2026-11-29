@@ -70,6 +70,8 @@ Resources run in a sandbox so a downloaded mod cannot damage the player's machin
 | `input.wasMousePressed(buttonName)` | Returns `true` in the first `onTick` after the button went down (once per click). |
 | `input.getMouseDelta()` | Returns `dx, dy`: all mouse movement since the previous `onTick`. Use it for mouse look. |
 | `input.getMouseWheel()` | Returns the wheel movement since the previous `onTick` (positive = away from you). |
+| `input.isActionDown(name)` / `input.wasActionPressed(name)` / `input.wasActionReleased(name)` | Rebindable **actions** declared in the resource's `input.json` ("jump", "forward"...). Prefer these over raw keys. See [Settings and Input](settings_and_input.md#4-input-actions) |
+| `input.actions()`, `input.startRebind(name, slot)`, `input.isRebinding()`, `input.cancelRebind()`, `input.setBinding(name, slot, key)`, `input.resetBindings([name])`, `input.bindingConflicts(name, key)` | Build a controls menu and let players rebind. Details in [Settings and Input](settings_and_input.md#rebinding) |
 | `input.setMouseLocked(locked)` | `true` hides the cursor and keeps it inside the window, reporting unlimited motion (first-person mouse look). Unlock it for menus. |
 | `input.isMouseLocked()` | Returns whether the mouse is locked. |
 
@@ -96,6 +98,7 @@ Right-handed 3D coordinates in meters: **`+Y` is up**, **`+Z` is forward** (`yaw
 | `world.setEmissive(id, enabled)` | Enables or disables glowing emissive shading on an entity. |
 | `world.setVisible(id, visible)` | Shows or hides an entity without destroying it. |
 | `world.setTimeOfDay(hours)` | Dynamically updates sun angle, sky gradient, cloud lighting, ambient fill, and horizon fog (`0.0`–`24.0`). |
+| `world.setFog(start, end)` | Distance fog in metres: clear before `start`, densest at `end`. Voxel games set it just inside their render distance to hide the edge of the loaded world. |
 | `world.setBloom(enabled [, intensity])` | Toggles real-time HDR `RGBA16F` Bloom post-processing and optionally sets bloom strength (`0.0`–`2.0`, default `0.55`). |
 | `world.setFXAA(enabled)` | Enables or disables GPU FXAA 3.11 edge-directed anti-aliasing in the HDR composite pass (`true` by default). |
 | `world.setSSAO(enabled)` | Enables or disables Screen-Space Depth Contact Ambient Occlusion (`true` by default). |
@@ -167,6 +170,7 @@ Right-handed 3D coordinates in meters: **`+Y` is up**, **`+Z` is forward** (`yaw
 | `audio.setListener(x, y, z, fwdX, fwdZ)` | Updates the 3D spatial audio listener position & horizontal forward direction (typically your active camera) for equal-power stereo panning. |
 | `audio.setSpatialEmitter(slot, type, x, y, z [, radius, gain])` | Configures one of 8 live 3D spatial stereo-panned procedural world emitters (`slot` `0`–`7`; `type`: `0` = Ocean Surf, `1` = Plaza Fountain, `2` = Helicopter Rotor, `3` = Alpine Wind/Breeze). |
 | `audio.playSfx(path [, volume, pitch])` | Plays a real `.wav`/`.mp3`/`.flac` 2D sound effect file (up to 16 simultaneous voices, decoded natively by miniaudio). |
+| `audio.playUi(path [, volume, pitch])` | Plays an interface sound (menu clicks) on the **Interface** volume bus instead of Effects. |
 | `audio.playSfx3D(path, x, y, z [, volume, minDist, maxDist, pitch])` | Plays a real `.wav`/`.mp3`/`.flac` sound effect positioned in 3D world space with stereo panning and distance attenuation. |
 | `audio.setAmbientLoop(slot, path [, volume, x, y, z, maxDist])` | Streams a seamless looping `.mp3`/`.wav` ambient track on `slot` (`0`–`7`). Omit `x, y, z` for global 2D ambience (wind, birds, rain) or pass `x, y, z, maxDist` for a 3D positional ambient source (ocean waves, crackling campfire, river). |
 | `audio.stopAmbientLoop(slot)` | Stops and releases ambient loop `slot` (`0`–`7`). |
@@ -193,6 +197,28 @@ Right-handed 3D coordinates in meters: **`+Y` is up**, **`+Z` is forward** (`yaw
 | `ui.beginOverlay(id)` | Opens an invisible, full-screen, click-through layer for HUDs (crosshair, hotbar, health). Draw on it in screen pixels with `drawRect`/`drawLine`/`drawText`, then call `ui.endWindow()`. |
 | `ui.drawText(x, y, text, r, g, b, a [, scale])` | Draws text at a pixel position inside the current window, in any colour, optionally scaled (`0.5`–`4`). |
 | `ui.measureText(text [, scale])` | Returns the `width, height` in pixels that `drawText` would use (for centring). |
+
+### `settings` *(player options saved in settings.json; see [Settings and Input](settings_and_input.md))*
+| Function | Description |
+| :--- | :--- |
+| `settings.get(key)` | Current value of a setting (`"graphics.fov"`), or `nil` if unknown. |
+| `settings.set(key, value)` | Validates, stores, applies and (shortly after) saves. Returns `ok, errorMessage`. |
+| `settings.reset(keyOrCategory)` | Back to the default (one key, or a whole category such as `"audio"`). |
+| `settings.applyPreset(presetKey, name)` | e.g. `settings.applyPreset("graphics.preset", "low")`. |
+| `settings.categories()` / `settings.list([category])` | Everything needed to build a settings screen: key, type, label, description, unit, min/max/step, choices, value, default. |
+
+> Graphics effect settings are **upper limits**: `world.setBloom(true)` has no effect if the player turned bloom off.
+
+### `gameui` *(RmlUi menus and HUDs; see [Game Menus](game_ui.md))*
+| Function | Description |
+| :--- | :--- |
+| `gameui.open(path)` | Loads an `.rml` document (hidden). Returns its number, or `nil` (reason in the log). |
+| `gameui.show(doc [, modal])`, `gameui.hide(doc)`, `gameui.isVisible(doc)`, `gameui.close(doc)` | Visibility. |
+| `gameui.events()` | Clicks/changes since the last call: `{ doc, action, type, value }`. `action` = the element's `data-action` (or id). |
+| `gameui.setText(doc, id, text)`, `gameui.setRml(doc, id, rml)` | Replace an element's content (plain text is escaped; RML is inserted as markup). |
+| `gameui.setClass(doc, id, class, on)`, `gameui.setStyle(doc, id, prop, value)`, `gameui.setAttribute(doc, id, name, value)` | Change appearance. |
+| `gameui.getValue(doc, id)`, `gameui.setValue(doc, id, value)`, `gameui.focus(doc, id)` | Form controls and keyboard focus. |
+| `gameui.isAvailable()`, `gameui.wantsMouse()` | RmlUi running? Mouse over an interactive element? |
 
 ### `voxel` *(block worlds; see [Voxel Worlds](voxels.md))*
 Available when the scene has a `"voxel"` block (`voxel.isEnabled()`). Positions are **metres** unless the name says *block* (`bx, by, bz` = integer block coordinates; one block is 0.5 m).

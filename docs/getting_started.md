@@ -88,6 +88,8 @@ The same tests run automatically on GitHub for every push and pull request (`.gi
 | `--remote [port]` | `.\build\sage.exe --survival --remote` | Lets AI assistants control the running game through the MCP bridge (localhost only, default port 47800). See [AI Assistants in a Running Game](mcp.md). |
 | `--no-light-tiles` | `.\build\sage.exe --benchmark --no-light-tiles` | Turns off clustered point-light culling (every pixel loops over every light). The image is identical either way; this is for A/B performance tests. |
 | `--no-interp` | `.\build\sage.exe --no-interp` | Turns render interpolation off, drawing raw 60 Hz tick positions (for A/B comparison on high-refresh displays). |
+| `--settings <file>` | `.\build\sage.exe --shardfall --settings my_settings.json` | Uses this settings file instead of the one in your user folder. See [Settings and Input](settings_and_input.md). |
+| `--screenshot-ui <file.png>` | `.\build\sage.exe --shardfall --smoke-test --screenshot-ui menu.png` | Like `--screenshot`, but includes the game's menus/HUD. |
 | `--screenshot <file.png>` | `.\build\sage.exe --smoke-test --screenshot shot.png` | With `--smoke-test`/`--benchmark`, saves a PNG of the final 3D frame (no UI overlay). |
 | `--cam px py pz tx ty tz` | `.\build\sage.exe --smoke-test --cam 0 40 -80 0 0 0` | Overrides the camera position and look-at target (useful for repeatable screenshots). |
 

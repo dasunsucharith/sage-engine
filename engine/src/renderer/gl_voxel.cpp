@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <functional>
 #include <iostream>
 #include <string>
 
@@ -37,6 +38,8 @@ void VoxelRenderer::fetchUniformLocations() {
     m_loc.viewProj = gl::getUniformLocation(p, "uViewProj");
     m_loc.chunkOrigin = gl::getUniformLocation(p, "uChunkOrigin");
     m_loc.blockTextures = gl::getUniformLocation(p, "uBlockTextures");
+    m_loc.blockNormals = gl::getUniformLocation(p, "uBlockNormals");
+    m_loc.normalStrength = gl::getUniformLocation(p, "uNormalStrength");
     m_loc.bevelStrength = gl::getUniformLocation(p, "uBevelStrength");
     m_loc.wetness = gl::getUniformLocation(p, "uWetness");
     m_loc.time = gl::getUniformLocation(p, "uTime");
@@ -90,8 +93,10 @@ void VoxelRenderer::shutdown() {
     clearChunks();
     if (m_indexBuffer) gl::deleteBuffers(1, &m_indexBuffer);
     if (m_textureArray) glDeleteTextures(1, &m_textureArray);
+    if (m_normalArray) glDeleteTextures(1, &m_normalArray);
     m_indexBuffer = 0;
     m_textureArray = 0;
+    m_normalArray = 0;
     m_worldInstance = 0;
     // Programs are deleted by the renderer that built them.
 }
@@ -111,26 +116,22 @@ void VoxelRenderer::ensureSharedIndexBuffer() {
     gl::bindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 }
 
-void VoxelRenderer::buildTextureArray(const VoxelWorld& voxels) {
-    namespace fs = std::filesystem;
-    if (m_textureArray) {
-        glDeleteTextures(1, &m_textureArray);
-        m_textureArray = 0;
-    }
-    const auto& names = voxels.registry().textureNames();
-    const fs::path dir = voxels.config().textureDirectory;
-    const std::size_t layers = std::max<std::size_t>(names.size(), 1);
-
-    // Load every texture first, to find the size (all layers of an array share one size).
+// Loads <dir>/<name><suffix>.png for every texture name into one GL_TEXTURE_2D_ARRAY. All layers
+// share the size of the first image found (others are resampled). `fallback` fills missing
+// layers: (layer, x, y, rgba out). Returns the texture, or 0 if `required` is false and no
+// file at all was found (the caller then uses a 1-layer flat texture).
+static GLuint loadLayerArray(const std::vector<std::string>& names, const std::filesystem::path& dir, const char* suffix,
+                             const std::function<void(std::size_t, int, int, unsigned char*)>& fallback,
+                             std::vector<std::string>& missing, int& sizeOut) {
     struct Image {
         std::vector<unsigned char> rgba;
         int w = 0, h = 0;
     };
+    const std::size_t layers = std::max<std::size_t>(names.size(), 1);
     std::vector<Image> images(layers);
     int size = 0;
-    std::vector<std::string> missing;
     for (std::size_t i = 0; i < names.size(); ++i) {
-        const fs::path file = dir / (names[i] + ".png");
+        const std::filesystem::path file = dir / (names[i] + suffix + ".png");
         int w = 0, h = 0, n = 0;
         unsigned char* px = dir.empty() ? nullptr : stbi_load(file.string().c_str(), &w, &h, &n, 4);
         if (!px) {
@@ -143,18 +144,12 @@ void VoxelRenderer::buildTextureArray(const VoxelWorld& voxels) {
         stbi_image_free(px);
         if (size == 0) size = w;
     }
-    if (size <= 0) size = kDefaultTextureSize;
-    if (!missing.empty()) {
-        std::cerr << "[SAGE][Voxel] " << missing.size() << " block texture(s) not found in " << dir.string()
-                  << " (expected <name>.png; using placeholder colours):";
-        for (const std::string& m : missing) std::cerr << " " << m;
-        std::cerr << "\n";
-    }
-
-    // Resample odd-sized images (nearest) and make placeholders for missing ones.
-    std::vector<unsigned char> all(static_cast<std::size_t>(size) * static_cast<std::size_t>(size) * 4u * layers);
+    if (size <= 0) size = 64;
+    sizeOut = size;
+    const std::size_t layerBytes = static_cast<std::size_t>(size) * static_cast<std::size_t>(size) * 4u;
+    std::vector<unsigned char> all(layerBytes * layers);
     for (std::size_t i = 0; i < layers; ++i) {
-        unsigned char* dst = all.data() + static_cast<std::size_t>(size) * static_cast<std::size_t>(size) * 4u * i;
+        unsigned char* dst = all.data() + layerBytes * i;
         const Image& img = images[i];
         for (int y = 0; y < size; ++y) {
             for (int x = 0; x < size; ++x) {
@@ -162,23 +157,17 @@ void VoxelRenderer::buildTextureArray(const VoxelWorld& voxels) {
                 if (!img.rgba.empty()) {
                     const int sx = x * img.w / size;
                     const int sy = y * img.h / size;
-                    const unsigned char* s = img.rgba.data() + (static_cast<std::size_t>(sy) * static_cast<std::size_t>(img.w) + static_cast<std::size_t>(sx)) * 4u;
-                    std::copy(s, s + 4, o);
+                    const unsigned char* src = img.rgba.data() + (static_cast<std::size_t>(sy) * static_cast<std::size_t>(img.w) + static_cast<std::size_t>(sx)) * 4u;
+                    std::copy(src, src + 4, o);
                 } else {
-                    // Placeholder: a colour derived from the layer index, with a faint checker.
-                    const unsigned char base = static_cast<unsigned char>(120 + (i * 37) % 100);
-                    const bool check = ((x / 8) + (y / 8)) % 2 == 0;
-                    o[0] = static_cast<unsigned char>(base + (check ? 20 : 0));
-                    o[1] = static_cast<unsigned char>(110 + (i * 59) % 110);
-                    o[2] = static_cast<unsigned char>(100 + (i * 83) % 120);
-                    o[3] = 255;
+                    fallback(i, x, y, o);
                 }
             }
         }
     }
-
-    glGenTextures(1, &m_textureArray);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, m_textureArray);
+    GLuint tex = 0;
+    glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
     gl::texImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, size, size, static_cast<GLsizei>(layers), 0, GL_RGBA, GL_UNSIGNED_BYTE,
                    all.data());
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
@@ -192,7 +181,46 @@ void VoxelRenderer::buildTextureArray(const VoxelWorld& voxels) {
     if (glGetError() == GL_NO_ERROR && maxAniso > 1.0f) glTexParameterf(GL_TEXTURE_2D_ARRAY, kTexMaxAniso, std::min(maxAniso, 8.0f));
     gl::generateMipmap(GL_TEXTURE_2D_ARRAY);
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
-    std::cout << "[SAGE][Voxel] Block texture array: " << layers << " layers of " << size << "x" << size << " px\n";
+    return tex;
+}
+
+void VoxelRenderer::buildTextureArray(const VoxelWorld& voxels) {
+    if (m_textureArray) glDeleteTextures(1, &m_textureArray);
+    if (m_normalArray) glDeleteTextures(1, &m_normalArray);
+    m_textureArray = m_normalArray = 0;
+    const auto& names = voxels.registry().textureNames();
+    const std::filesystem::path dir = voxels.config().textureDirectory;
+
+    // Colour: missing textures become a placeholder colour with a faint checker.
+    std::vector<std::string> missing;
+    int size = 0;
+    m_textureArray = loadLayerArray(names, dir, "", [](std::size_t i, int x, int y, unsigned char* o) {
+        const unsigned char base = static_cast<unsigned char>(120 + (i * 37) % 100);
+        const bool check = ((x / 8) + (y / 8)) % 2 == 0;
+        o[0] = static_cast<unsigned char>(base + (check ? 20 : 0));
+        o[1] = static_cast<unsigned char>(110 + (i * 59) % 110);
+        o[2] = static_cast<unsigned char>(100 + (i * 83) % 120);
+        o[3] = 255;
+    }, missing, size);
+    if (!missing.empty()) {
+        std::cerr << "[SAGE][Voxel] " << missing.size() << " block texture(s) not found in " << dir.string()
+                  << " (expected <name>.png; using placeholder colours):";
+        for (const std::string& m : missing) std::cerr << " " << m;
+        std::cerr << "\n";
+    }
+
+    // Normal maps (<name>_n.png) are optional: missing ones are flat (pointing straight out).
+    std::vector<std::string> missingNormals;
+    int normalSize = 0;
+    m_normalArray = loadLayerArray(names, dir, "_n", [](std::size_t, int, int, unsigned char* o) {
+        o[0] = 128;
+        o[1] = 128;
+        o[2] = 255;
+        o[3] = 255;
+    }, missingNormals, normalSize);
+    const std::size_t withNormals = names.size() - std::min(names.size(), missingNormals.size());
+    std::cout << "[SAGE][Voxel] Block textures: " << std::max<std::size_t>(names.size(), 1) << " layers of " << size << "x"
+              << size << " px, " << withNormals << " with normal maps\n";
 }
 
 void VoxelRenderer::sync(const VoxelWorld* voxels, std::vector<ChunkMeshUpdate>& updates) {
@@ -295,6 +323,8 @@ int VoxelRenderer::drawOpaque(const VoxelLightingFrame& f, const glm::vec4 frust
     gl::useProgram(m_program);
     gl::uniformMatrix4fv(m_loc.viewProj, 1, GL_FALSE, glm::value_ptr(f.viewProj));
     gl::uniform1i(m_loc.blockTextures, kBlockTextureUnit);
+    gl::uniform1i(m_loc.blockNormals, kBlockNormalUnit);
+    gl::uniform1f(m_loc.normalStrength, m_normalStrength);
     gl::uniform1f(m_loc.bevelStrength, m_bevelStrength);
     gl::uniform1f(m_loc.wetness, std::clamp(f.wetness, 0.0f, 1.0f));
     gl::uniform1f(m_loc.time, f.time);
@@ -330,6 +360,8 @@ int VoxelRenderer::drawOpaque(const VoxelLightingFrame& f, const glm::vec4 frust
 
     gl::activeTexture(GL_TEXTURE0 + kBlockTextureUnit);
     glBindTexture(GL_TEXTURE_2D_ARRAY, m_textureArray);
+    gl::activeTexture(GL_TEXTURE0 + kBlockNormalUnit);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, m_normalArray);
     gl::activeTexture(GL_TEXTURE0);
 
     int draws = 0;

@@ -1,6 +1,10 @@
 #include "sage/scripting/lua_engine.h"
 
 #include "scripting/lua_voxel_api.h"
+#include "scripting/lua_gameui_api.h"
+
+#include "sage/core/settings.h"
+#include "sage/platform/input_actions.h"
 
 #include "sage/audio/audio_engine.h"
 #include "sage/physics/physics_world.h"
@@ -117,6 +121,9 @@ struct LuaEngine::Impl {
     PhysicsWorld* physics = nullptr;
     AudioEngine* audio = nullptr;
     const InputState* input = nullptr;
+    Settings* settings = nullptr;
+    InputActions* actions = nullptr;
+    GameUI* gameUi = nullptr;
     LuaHostCallbacks callbacks;
 
     std::unique_ptr<sol::state> lua;
@@ -213,6 +220,143 @@ struct LuaEngine::Impl {
             return callbacks.isMouseLocked ? callbacks.isMouseLocked() : false;
         });
 
+        // --- Input actions (rebindable controls; docs/settings_and_input.md) ---
+        inputTbl.set_function("isActionDown", [this](const std::string& name) -> bool {
+            if (!actions || !input || (callbacks.isUiCapturingKeyboard && callbacks.isUiCapturingKeyboard())) return false;
+            return actions->isDown(name, *input);
+        });
+        inputTbl.set_function("wasActionPressed", [this](const std::string& name) -> bool {
+            if (!actions || !input || (callbacks.isUiCapturingKeyboard && callbacks.isUiCapturingKeyboard())) return false;
+            return actions->wasPressed(name, *input);
+        });
+        inputTbl.set_function("wasActionReleased", [this](const std::string& name) -> bool {
+            return actions && input && actions->wasReleased(name, *input);
+        });
+        inputTbl.set_function("actions", [this](sol::this_state ts) -> sol::table {
+            sol::state_view lua(ts);
+            sol::table out = lua.create_table();
+            if (!actions) return out;
+            int i = 1;
+            for (const InputActions::Action& a : actions->actions()) {
+                sol::table t = lua.create_table();
+                t["name"] = a.name;
+                t["label"] = a.label;
+                t["category"] = a.category;
+                sol::table b = lua.create_table();
+                sol::table d = lua.create_table();
+                for (int s = 0; s < InputActions::kSlots; ++s) {
+                    b[s + 1] = a.bindings[static_cast<std::size_t>(s)].name();
+                    d[s + 1] = a.defaults[static_cast<std::size_t>(s)].name();
+                }
+                t["bindings"] = b;
+                t["defaults"] = d;
+                out[i++] = t;
+            }
+            return out;
+        });
+        // Slot 1 = primary, 2 = secondary. The next key/mouse press becomes the binding;
+        // Escape cancels. Poll input.isRebinding() to know when it's done.
+        inputTbl.set_function("startRebind", [this](const std::string& name, sol::optional<int> slot) {
+            if (actions) actions->startCapture(name, slot.value_or(1) - 1);
+        });
+        inputTbl.set_function("cancelRebind", [this]() {
+            if (actions) actions->cancelCapture();
+        });
+        inputTbl.set_function("isRebinding", [this]() -> bool { return actions && actions->isCapturing(); });
+        inputTbl.set_function("setBinding", [this](const std::string& name, int slot, const std::string& binding) -> bool {
+            if (!actions) return false;
+            const InputBinding b = InputBinding::parse(binding);
+            if (!binding.empty() && !b.isSet()) return false;
+            const bool ok = actions->bind(name, slot - 1, b);
+            if (ok && settings) settings->setSection("bindings", actions->saveOverrides());
+            return ok;
+        });
+        inputTbl.set_function("resetBindings", [this](sol::optional<std::string> name) {
+            if (!actions) return;
+            actions->resetToDefaults(name.value_or(""));
+            if (settings) settings->setSection("bindings", actions->saveOverrides());
+        });
+        // Other actions (same category) already using a binding, e.g. before confirming.
+        inputTbl.set_function("bindingConflicts", [this](sol::this_state ts, const std::string& name, const std::string& binding) {
+            sol::state_view lua(ts);
+            sol::table out = lua.create_table();
+            if (!actions) return out;
+            int i = 1;
+            for (const std::string& c : actions->conflicts(name, InputBinding::parse(binding))) out[i++] = c;
+            return out;
+        });
+
+        // --- settings.* namespace (player options saved in settings.json) ---
+        sol::table settingsTbl = state.create_named_table("settings");
+        const auto toLua = [](sol::state_view lua, const nlohmann::json& v) -> sol::object {
+            if (v.is_boolean()) return sol::make_object(lua, v.get<bool>());
+            if (v.is_number_integer()) return sol::make_object(lua, v.get<int>());
+            if (v.is_number()) return sol::make_object(lua, v.get<double>());
+            if (v.is_string()) return sol::make_object(lua, v.get<std::string>());
+            return sol::make_object(lua, sol::lua_nil);
+        };
+        settingsTbl.set_function("get", [this, toLua](sol::this_state ts, const std::string& key) -> sol::object {
+            return toLua(sol::state_view(ts), settings ? settings->value(key) : nlohmann::json());
+        });
+        settingsTbl.set_function("set", [this](const std::string& key, sol::object value) -> std::tuple<bool, std::string> {
+            if (!settings) return {false, "settings unavailable"};
+            nlohmann::json v;
+            if (value.is<bool>()) v = value.as<bool>();
+            else if (value.is<double>()) v = value.as<double>();
+            else if (value.is<std::string>()) v = value.as<std::string>();
+            else return {false, key + ": unsupported value type"};
+            std::string error;
+            const bool ok = settings->set(key, v, &error);
+            return {ok, error};
+        });
+        settingsTbl.set_function("reset", [this](const std::string& keyOrCategory) {
+            if (!settings) return;
+            if (settings->has(keyOrCategory)) settings->resetToDefault(keyOrCategory);
+            else settings->resetCategory(keyOrCategory);
+        });
+        settingsTbl.set_function("applyPreset", [this](const std::string& presetKey, const std::string& name) -> bool {
+            return settings && settings->applyPreset(presetKey, name);
+        });
+        settingsTbl.set_function("categories", [this](sol::this_state ts) -> sol::table {
+            sol::state_view lua(ts);
+            sol::table out = lua.create_table();
+            if (!settings) return out;
+            int i = 1;
+            for (const std::string& c : settings->categories()) out[i++] = c;
+            return out;
+        });
+        // Everything a settings screen needs to draw one category's options.
+        settingsTbl.set_function("list", [this, toLua](sol::this_state ts, sol::optional<std::string> category) -> sol::table {
+            sol::state_view lua(ts);
+            sol::table out = lua.create_table();
+            if (!settings) return out;
+            int i = 1;
+            for (const SettingDef* d : settings->list(category.value_or(""))) {
+                sol::table t = lua.create_table();
+                static const char* kTypes[] = {"bool", "int", "float", "choice", "string"};
+                t["key"] = d->key;
+                t["type"] = kTypes[static_cast<int>(d->type)];
+                t["label"] = d->label;
+                t["description"] = d->description;
+                t["unit"] = d->unit;
+                t["min"] = d->minValue;
+                t["max"] = d->maxValue;
+                t["step"] = d->step;
+                t["requiresRestart"] = d->requiresRestart;
+                t["overridden"] = settings->isOverridden(d->key);
+                sol::table choices = lua.create_table();
+                for (std::size_t c = 0; c < d->choices.size(); ++c) choices[c + 1] = d->choices[c];
+                t["choices"] = choices;
+                t["value"] = toLua(lua, settings->value(d->key));
+                t["default"] = toLua(lua, d->defaultValue);
+                out[i++] = t;
+            }
+            return out;
+        });
+
+        // --- gameui.* namespace (scripting/lua_gameui_api.cpp) ---
+        bindGameUiLuaApi(state, [this]() { return gameUi; });
+
         // --- voxel.* namespace (scripting/lua_voxel_api.cpp) ---
         bindVoxelLuaApi(state, [this]() { return world; });
 
@@ -271,6 +415,12 @@ struct LuaEngine::Impl {
             if (world) {
                 world->setTimeOfDay(hours);
             }
+        });
+        // Distance fog in metres: fully clear before `start`, densest at `finish`.
+        worldTbl.set_function("setFog", [this](float start, float finish) {
+            if (!world) return;
+            world->sky().fogStart = std::max(0.0f, start);
+            world->sky().fogEnd = std::max(world->sky().fogStart + 1.0f, finish);
         });
         worldTbl.set_function("setBloom", [this](bool enabled, sol::optional<float> intensity) {
             if (world) {
@@ -686,6 +836,10 @@ struct LuaEngine::Impl {
         audioTbl.set_function("playSfx", [this](const std::string& path, sol::optional<float> vol, sol::optional<float> pitch) -> bool {
             return audio ? audio->playSfx(path, vol.value_or(0.85f), pitch.value_or(1.0f)) : false;
         });
+        // Interface sounds (menu clicks): follow the audio.ui volume setting instead of audio.effects.
+        audioTbl.set_function("playUi", [this](const std::string& path, sol::optional<float> vol, sol::optional<float> pitch) -> bool {
+            return audio ? audio->playUi(path, vol.value_or(0.8f), pitch.value_or(1.0f)) : false;
+        });
         audioTbl.set_function("playSfx3D", [this](
             const std::string& path, float x, float y, float z,
             sol::optional<float> vol, sol::optional<float> minDist, sol::optional<float> maxDist, sol::optional<float> pitch) -> bool {
@@ -1001,6 +1155,39 @@ struct LuaEngine::Impl {
         return fs::remove(savesRoot() / ns / (safeKey + ".dat"), ec);
     }
 
+    // A resource can declare its own settings and input actions in JSON files named in its
+    // manifest ("settings": "settings.json", "input": "input.json"); see docs/settings_and_input.md.
+    void loadResourceSettingsAndInput(const nlohmann::json& manifest, const fs::path& resourceDir, const fs::path& manifestPath) {
+        const auto readText = [&](const char* key, std::string& text, fs::path& file) -> bool {
+            if (!manifest.contains(key)) return false;
+            if (!manifest[key].is_string()) {
+                std::cerr << "[SAGE][Lua] " << manifestPath.string() << ": \"" << key << "\" must be a file name\n";
+                return false;
+            }
+            file = resourceDir / manifest[key].get<std::string>();
+            std::ifstream in(file, std::ios::binary);
+            if (!in) {
+                std::cerr << "[SAGE][Lua] " << manifestPath.string() << ": " << key << " file not found: " << file.string() << "\n";
+                return false;
+            }
+            text.assign((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            return true;
+        };
+        std::string text;
+        fs::path file;
+        std::string error;
+        if (settings && readText("settings", text, file) && !settings->declareFromJson(text, file.string(), error)) {
+            std::cerr << "[SAGE][Settings] " << error << "\n";
+        }
+        if (actions && readText("input", text, file)) {
+            if (actions->declareFromJson(text, file.string(), error)) {
+                if (settings) actions->loadOverrides(settings->section("bindings")); // Player's rebinds
+            } else {
+                std::cerr << "[SAGE][Input] " << error << "\n";
+            }
+        }
+    }
+
     // Gives a resource its own `sage` table: save functions bound to its save folder, and
     // everything else (sage.log, sage.getTime, ...) inherited from the shared table.
     void bindResourceSaves(LoadedResource& res, const fs::path& resourceDir) {
@@ -1078,6 +1265,7 @@ struct LuaEngine::Impl {
         res.rootDir = resourceDir;
         res.env = sol::environment(*lua, sol::create, lua->globals());
         bindResourceSaves(res, resourceDir);
+        loadResourceSettingsAndInput(manifest, resourceDir, manifestPath);
 
         if (!manifest.contains("scripts") || !manifest["scripts"].is_array()) {
             std::cerr << "[SAGE][Lua] Manifest " << manifestPath.string()
@@ -1158,6 +1346,13 @@ bool LuaEngine::initialize(
     m_impl->callbacks = std::move(callbacks);
 
     return reloadAll();
+}
+
+void LuaEngine::setGameUI(GameUI* ui) { m_impl->gameUi = ui; }
+
+void LuaEngine::setSettings(Settings* settings, InputActions* actions) {
+    m_impl->settings = settings;
+    m_impl->actions = actions;
 }
 
 void LuaEngine::setResourceFilter(const std::string& onlyResourceName) {

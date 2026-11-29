@@ -149,6 +149,13 @@ void VoxelWorld::setStreamingCenter(float x, float y, float z) {
     }
 }
 
+void VoxelWorld::setViewDistance(int chunks) {
+    chunks = std::clamp(chunks, 1, 48);
+    if (chunks == m_config.viewDistance) return;
+    m_config.viewDistance = chunks;
+    m_wantedDirty = true; // Load/unload on the next update()
+}
+
 void VoxelWorld::rebuildWantedList() {
     m_wanted.clear();
     const int r = m_config.viewDistance + 2;
@@ -371,6 +378,18 @@ void VoxelWorld::unloadFarChunks() {
     }
 }
 
+void VoxelWorld::requeueUnmeshedInRange() {
+    // Chunks in the outer ring are generated but not meshed (they only provide borders).
+    // When the centre moves they may come into view with all neighbours already loaded, so
+    // no neighbour arrival would ever mark them dirty: queue every such chunk here.
+    for (auto& [c, slot] : m_slots) {
+        if (!slot.chunk || slot.meshDirty || slot.meshInFlight) continue;
+        if (slot.meshedRevision == slot.chunk->revision() || !inMeshRange(c)) continue;
+        slot.meshDirty = true;
+        m_meshQueue.push_back(c);
+    }
+}
+
 void VoxelWorld::update() {
     if (!m_centerSet) setStreamingCenter(0.0f, 0.0f, 0.0f);
     integrateGenerated();
@@ -378,6 +397,7 @@ void VoxelWorld::update() {
     if (m_wantedDirty) {
         unloadFarChunks();
         rebuildWantedList();
+        requeueUnmeshedInRange();
     }
     scheduleGeneration();
     scheduleMeshing();
@@ -674,6 +694,11 @@ float VoxelWorld::surfaceY(float x, float z) const {
     }
     if (!anyLoaded) return static_cast<float>(m_generator->surfaceHeight(col.x, col.z) + 1) * kBlockSize;
     return static_cast<float>(bottom) * kBlockSize;
+}
+
+bool VoxelWorld::chunkHasMesh(const ChunkCoord& c) const {
+    const auto it = m_slots.find(c);
+    return it != m_slots.end() && it->second.chunk && it->second.hasGeometry;
 }
 
 VoxelStats VoxelWorld::stats() const {

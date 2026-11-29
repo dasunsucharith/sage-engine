@@ -28,6 +28,8 @@ Performance targets are for the reference laptop (RTX 5050 laptop GPU, 1080p, Re
 
 ## M2 — Frontend, menus and settings
 
+> **Status: in progress.** Done: RmlUi integration with hot reload and Lua events, settings registry + `settings.json` + presets + command-line overrides, volume buses, live display mode/VSync/render distance, frame-rate limit, input action map with rebinding, main menu over a live world, settings screen (generated), pause and loading screens, AI menu testing (`include_ui`, `send_input`). Also: 64 px textures with normal maps and a streaming fix (chunks that never got a mesh). Remaining: world list and create-world screens (need M3 saves), gamepad support, translation files, moving the HUD from Dear ImGui to RmlUi, display resolution choice. See [KB 035](knowledge-base/035-settings-input-actions-and-game-ui.md).
+
 *Goal: the game boots into a polished main menu and every setting works.*
 
 | Area | Deliverables |

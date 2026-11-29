@@ -57,6 +57,14 @@ public:
     void setSpatialEmitter(int slot, int type, float x, float y, float z, float radius, float gain);
     void clearSpatialEmitters();
 
+    // Volume buses (settings audio.effects / audio.ambience / audio.ui), multiplied with the
+    // master volume: effects = playSfx/playSfx3D, ambience = ambient loops, ui = playUi.
+    enum class Bus { Effects, Ambience, Ui };
+    void setBusVolume(Bus bus, float volume01);
+    float busVolume(Bus bus) const;
+    // A 2D interface sound (menu clicks) on the UI bus.
+    bool playUi(const std::string& relPath, float volume = 0.8f, float pitch = 1.0f);
+
     void setMasterVolume(float volume01);
     float masterVolume() const;
     void setMuted(bool muted);

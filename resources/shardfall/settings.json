@@ -1,0 +1,10 @@
+{
+  "_comment": "Shardfall's own settings, shown in the Gameplay tab next to the engine's graphics/audio/controls settings. Format: docs/settings_and_input.md.",
+  "settings": [
+    { "key": "gameplay.startCamera", "type": "choice", "choices": ["first", "third"], "default": "first", "label": "Starting camera", "description": "Switch any time with V." },
+    { "key": "gameplay.viewBobbing", "type": "bool", "default": true, "label": "View bobbing", "description": "The hand sways while walking." },
+    { "key": "gameplay.autoStep", "type": "bool", "default": true, "label": "Climb single blocks automatically" },
+    { "key": "gameplay.blockLabel", "type": "bool", "default": true, "label": "Show block names under the crosshair" },
+    { "key": "gameplay.timeOfDay", "type": "float", "default": 9.5, "min": 5, "max": 20, "step": 0.5, "unit": "h", "label": "Time of day", "description": "Day/night cycle arrives with the survival loop (Milestone 4)." }
+  ]
+}

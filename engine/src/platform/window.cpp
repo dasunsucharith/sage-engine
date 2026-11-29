@@ -123,6 +123,7 @@ bool Window::initialize(const WindowConfig& config) {
         return false;
     }
 
+    m_vsync = config.vsync;
     if (!SDL_GL_SetSwapInterval(config.vsync ? 1 : 0)) {
         std::cerr << "[SAGE][Platform] Warning: failed to set VSync ("
                   << (config.vsync ? "ON" : "OFF") << "): " << SDL_GetError() << "\n";
@@ -218,6 +219,91 @@ void Window::swapBuffers() {
     if (m_window) {
         SDL_GL_SwapWindow(m_window);
     }
+}
+
+std::string Window::userDataDirectory(const std::string& app) {
+    char* path = SDL_GetPrefPath("SAGE", app.c_str());
+    if (!path) return {};
+    std::string out(path);
+    SDL_free(path);
+    return out;
+}
+
+void Window::setVSync(bool enabled) {
+    if (!m_window || enabled == m_vsync) return;
+    if (SDL_GL_SetSwapInterval(enabled ? 1 : 0)) {
+        m_vsync = enabled;
+    } else {
+        std::cerr << "[SAGE][Window] Could not turn VSync " << (enabled ? "on" : "off") << ": " << SDL_GetError() << "\n";
+    }
+}
+
+void Window::setDisplayMode(const std::string& mode) {
+    if (!m_window || mode == m_displayMode) return;
+    bool ok = true;
+    if (mode == "windowed") {
+        ok = SDL_SetWindowFullscreen(m_window, false);
+    } else if (mode == "borderless") {
+        ok = SDL_SetWindowFullscreenMode(m_window, nullptr) && SDL_SetWindowFullscreen(m_window, true);
+    } else if (mode == "fullscreen") {
+        // Exclusive fullscreen at the desktop resolution of the window's display.
+        const SDL_DisplayMode* desktop = SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(m_window));
+        ok = desktop && SDL_SetWindowFullscreenMode(m_window, desktop) && SDL_SetWindowFullscreen(m_window, true);
+    } else {
+        std::cerr << "[SAGE][Window] Unknown display mode '" << mode << "' (use windowed, borderless or fullscreen)\n";
+        return;
+    }
+    if (!ok) {
+        std::cerr << "[SAGE][Window] Could not switch to " << mode << ": " << SDL_GetError() << "\n";
+        return;
+    }
+    m_displayMode = mode;
+}
+
+void Window::injectMouseMove(float x, float y) {
+    if (!m_window) return;
+    SDL_Event e{};
+    e.type = SDL_EVENT_MOUSE_MOTION;
+    e.motion.windowID = SDL_GetWindowID(m_window);
+    e.motion.x = x;
+    e.motion.y = y;
+    SDL_PushEvent(&e);
+}
+
+void Window::injectMouseClick(float x, float y, int button) {
+    if (!m_window) return;
+    injectMouseMove(x, y);
+    for (const bool down : {true, false}) {
+        SDL_Event e{};
+        e.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+        e.button.windowID = SDL_GetWindowID(m_window);
+        e.button.button = static_cast<Uint8>(button);
+        e.button.down = down;
+        e.button.clicks = 1;
+        e.button.x = x;
+        e.button.y = y;
+        SDL_PushEvent(&e);
+    }
+}
+
+bool Window::injectKey(const std::string& sdlKeyName) {
+    if (!m_window) return false;
+    const SDL_Scancode sc = SDL_GetScancodeFromName(sdlKeyName.c_str());
+    if (sc == SDL_SCANCODE_UNKNOWN) return false;
+    for (const bool down : {true, false}) {
+        SDL_Event e{};
+        e.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+        e.key.windowID = SDL_GetWindowID(m_window);
+        e.key.scancode = sc;
+        e.key.key = SDL_GetKeyFromScancode(sc, SDL_KMOD_NONE, false);
+        e.key.down = down;
+        SDL_PushEvent(&e);
+    }
+    return true;
+}
+
+bool Window::hasFocus() const {
+    return m_window && (SDL_GetWindowFlags(m_window) & SDL_WINDOW_INPUT_FOCUS) != 0;
 }
 
 void Window::setMouseLocked(bool locked) {

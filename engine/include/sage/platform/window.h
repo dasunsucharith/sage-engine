@@ -33,6 +33,15 @@ public:
     void pollEvents(InputState& input);
     void swapBuffers();
     void setTitle(const std::string& title);
+    void setVSync(bool enabled);
+    // "windowed", "borderless" (fullscreen desktop) or "fullscreen" (exclusive).
+    void setDisplayMode(const std::string& mode);
+    bool hasFocus() const;
+    // Queues synthetic input as if the player did it (remote testing / MCP). Coordinates are
+    // window pixels; button 1 = left, 2 = middle, 3 = right. Returns false if unknown.
+    void injectMouseClick(float x, float y, int button);
+    void injectMouseMove(float x, float y);
+    bool injectKey(const std::string& sdlKeyName); // "Escape", "W", "Space", "F3"...
     // Relative mouse mode: hidden cursor, unlimited motion (first-person mouse look).
     void setMouseLocked(bool locked);
     bool isMouseLocked() const { return m_mouseLocked; }
@@ -52,6 +61,9 @@ public:
     void clearResizedFlag() { m_wasResized = false; }
 
     static double getTimeSeconds();
+    // Per-user writable folder for settings and saves, e.g. %APPDATA%/SAGE/<app>/ on Windows.
+    // Empty if the platform can't provide one.
+    static std::string userDataDirectory(const std::string& app);
     static void* getGLProcAddress(const char* procName);
 
 private:
@@ -64,6 +76,8 @@ private:
     bool m_wasResized = false;
     bool m_sdlVideoInitialized = false;
     bool m_mouseLocked = false;
+    bool m_vsync = true;
+    std::string m_displayMode = "windowed";
 };
 
 } // namespace sage

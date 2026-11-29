@@ -22,6 +22,19 @@ struct ClearColor {
     float a = 1.0f;
 };
 
+// The player's graphics settings. They are an upper limit: a game decides when it uses an
+// effect (world.setBloom...), but an effect the player turned off stays off.
+struct GraphicsOptions {
+    bool shadows = true;
+    bool ssao = true;
+    bool ssr = true;
+    bool bloom = true;
+    bool godRays = true;
+    bool fxaa = true;
+    bool cloudShadows = true;
+    float brightness = 1.0f; // Multiplies the scene's exposure
+};
+
 // Time spent in one render pass, e.g. "shadows", "opaque", "post".
 using GpuPassTiming = TimingSample;
 
@@ -55,8 +68,11 @@ public:
         (void)voxels;
         (void)updates;
     }
+    virtual void setGraphicsOptions(const GraphicsOptions& options) { (void)options; }
     // Global bevel strength for voxel block edges (graphics setting; 0 = flat, 1 = default).
     virtual void setVoxelBevelStrength(float strength) { (void)strength; }
+    // Strength of block normal maps (graphics setting; 0 = flat, 1 = as authored).
+    virtual void setVoxelNormalMapStrength(float strength) { (void)strength; }
     // Tiled point-light culling (on by default). Off = every pixel loops over every light;
     // the image is identical either way, so this exists for A/B performance comparison.
     virtual void setLightTileCulling(bool enabled) { (void)enabled; }

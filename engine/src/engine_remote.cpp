@@ -234,7 +234,8 @@ std::string Engine::handleRemoteRequest(const std::string& line) {
                 c.fovDegrees = std::clamp(cam.value("fov", c.fovDegrees), 25.0f, 110.0f);
                 m_remoteCameraOverride = true;
             }
-            renderWorldInterpolated({0.05f, 0.07f, 0.11f, 1.0f}, m_renderTime); // 3D world only, no UI overlay
+            renderWorldInterpolated({0.05f, 0.07f, 0.11f, 1.0f}, m_renderTime); // 3D world, no editor overlay
+            if (params.value("ui", false)) m_gameUI.render();                    // Optionally the game menus/HUD
             const bool ok = m_renderer->captureScreenshotScaled(path, maxWidth);
             m_world.camera() = saved;
             m_remoteCameraOverride = false;
@@ -263,6 +264,22 @@ std::string Engine::handleRemoteRequest(const std::string& line) {
                 {"physicsBodies", m_physics.bodyCount()},
                 {"note", "Single-frame snapshot. For reliable comparisons use 'sage.exe --benchmark' (see AGENTS.md)."},
             };
+        } else if (method == "input") {
+            // Synthetic player input through the real SDL event path (menus, gameplay tests).
+            if (params.contains("click") && params["click"].is_array() && params["click"].size() == 2) {
+                const std::string b = params.value("button", std::string("left"));
+                const int button = b == "right" ? 3 : (b == "middle" ? 2 : 1);
+                m_window.injectMouseClick(params["click"][0].get<float>(), params["click"][1].get<float>(), button);
+            } else if (params.contains("move") && params["move"].is_array() && params["move"].size() == 2) {
+                m_window.injectMouseMove(params["move"][0].get<float>(), params["move"][1].get<float>());
+            } else if (params.contains("key") && params["key"].is_string()) {
+                if (!m_window.injectKey(params["key"].get<std::string>())) {
+                    throw RemoteError("unknown key name (use SDL names such as Escape, W, Space, F3)");
+                }
+            } else {
+                throw RemoteError("input needs click: [x, y] (+ button), move: [x, y] or key: \"Escape\"");
+            }
+            result = {{"queued", true}, {"window", {m_window.width(), m_window.height()}}};
         } else if (method == "run_lua") {
             std::string output;
             const bool ok = m_lua.runSnippet(stringParam(params, "code"), output, stringParam(params, "resource", false));
@@ -276,7 +293,7 @@ std::string Engine::handleRemoteRequest(const std::string& line) {
             result = {{"pong", true}};
         } else {
             throw RemoteError("unknown method '" + method + "'. Methods: info, list_entities, get_entity, spawn, set_transform, "
-                              "set_visible, destroy, get_camera, set_camera, screenshot, get_logs, get_performance, run_lua, reload, ping");
+                              "set_visible, destroy, get_camera, set_camera, screenshot, get_logs, get_performance, input, run_lua, reload, ping");
         }
         response["ok"] = true;
         response["result"] = std::move(result);

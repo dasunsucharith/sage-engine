@@ -46,7 +46,9 @@ end
 
 -- Non-positional sounds: "jump", "land", "ui_click", "ui_select", "toggle".
 function Sounds.ui(name, volume, pitch)
-    audio.playSfx(DIR .. name .. ".wav", volume or 1.0, pitch or 1.0)
+    -- Clicks and toggles follow the "Interface" volume; jumps/landings are game effects.
+    local play = (name:sub(1, 3) == "ui_" or name == "toggle") and audio.playUi or audio.playSfx
+    play(DIR .. name .. ".wav", volume or 1.0, pitch or 1.0)
 end
 
 -- Block under a world position (feet), or nil.

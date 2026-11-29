@@ -1,0 +1,23 @@
+<rml>
+<head>
+    <title>Shardfall: Loading</title>
+    <link type="text/rcss" href="shardfall.rcss"/>
+    <style>
+        body { background-color: #070a12; }
+        #center { position: absolute; left: 50%; top: 50%; width: 760dp; margin-left: -380dp; margin-top: -110dp; text-align: center; }
+        #what { font-size: 30dp; font-weight: bold; letter-spacing: 4dp; margin-bottom: 26dp; }
+        #track { height: 6dp; background-color: #ffffff1c; border-radius: 3dp; }
+        #bar { height: 6dp; width: 0%; background-color: #e7c068; border-radius: 3dp; }
+        #detail { margin-top: 12dp; font-size: 15dp; color: #9e978a; }
+        #tip { margin-top: 56dp; font-size: 18dp; color: #d8c79b; font-style: italic; }
+    </style>
+</head>
+<body>
+    <div id="center">
+        <div id="what">GENERATING AETHEL</div>
+        <div id="track"><div id="bar"></div></div>
+        <div id="detail">Preparing the land...</div>
+        <div id="tip"></div>
+    </div>
+</body>
+</rml>

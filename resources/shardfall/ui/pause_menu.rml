@@ -1,0 +1,20 @@
+<rml>
+<head>
+    <title>Shardfall: Paused</title>
+    <link type="text/rcss" href="shardfall.rcss"/>
+    <style>
+        body { background-color: #05080ea0; }
+        #box { position: absolute; left: 50%; top: 50%; margin-left: -210dp; margin-top: -170dp; width: 420dp; }
+        #box button { width: 100%; }
+    </style>
+</head>
+<body>
+    <div id="box" class="panel">
+        <h2>Paused</h2>
+        <button data-action="resume" autofocus>Resume</button>
+        <button data-action="settings">Settings</button>
+        <button data-action="quit_to_menu">Quit to main menu</button>
+        <button data-action="quit">Quit to desktop</button>
+    </div>
+</body>
+</rml>

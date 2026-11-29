@@ -573,7 +573,17 @@ public:
         m_frameWorld = &world; // Component lookups (look-at, ragdoll) while posing models
 
         const CameraState& cam = world.camera();
-        const SkySettings& sky = world.sky();
+        // The game's sky/effect settings, limited by the player's graphics settings.
+        SkySettings skyLimited = world.sky();
+        skyLimited.shadowsEnabled = skyLimited.shadowsEnabled && m_gfx.shadows;
+        skyLimited.ssaoEnabled = skyLimited.ssaoEnabled && m_gfx.ssao;
+        skyLimited.ssrEnabled = skyLimited.ssrEnabled && m_gfx.ssr;
+        skyLimited.bloomEnabled = skyLimited.bloomEnabled && m_gfx.bloom;
+        skyLimited.godRaysEnabled = skyLimited.godRaysEnabled && m_gfx.godRays;
+        skyLimited.fxaaEnabled = skyLimited.fxaaEnabled && m_gfx.fxaa;
+        skyLimited.cloudShadowsEnabled = skyLimited.cloudShadowsEnabled && m_gfx.cloudShadows;
+        skyLimited.exposure *= m_gfx.brightness;
+        const SkySettings& sky = skyLimited;
         const float aspect = static_cast<float>(m_viewportWidth) / static_cast<float>(m_viewportHeight);
 
         const glm::vec3 camPos(cam.position.x, cam.position.y, cam.position.z);
@@ -1424,6 +1434,8 @@ public:
         if (m_initialized) m_voxel.sync(voxels, updates);
     }
     void setVoxelBevelStrength(float strength) override { m_voxel.setBevelStrength(std::clamp(strength, 0.0f, 2.0f)); }
+    void setGraphicsOptions(const GraphicsOptions& options) override { m_gfx = options; }
+    void setVoxelNormalMapStrength(float strength) override { m_voxel.setNormalMapStrength(std::clamp(strength, 0.0f, 2.0f)); }
 
     bool captureScreenshot(const std::filesystem::path& outputPath) const override {
         return captureScreenshotScaled(outputPath, 0);
@@ -2463,6 +2475,7 @@ private:
 
     GLuint m_litProgram = 0;
     render::VoxelRenderer m_voxel; // Voxel chunk meshes, block textures and programs
+    GraphicsOptions m_gfx;          // Player graphics settings (upper limits)
     GLint m_uModel = -1, m_uViewProj = -1, m_uHasSkin = -1, m_uUseInstancing = -1, m_uBoneMatrices = -1, m_uBaseColor = -1, m_uEmissive = -1;
     GLint m_uMetallic = -1, m_uRoughness = -1, m_uHasTexture = -1, m_uAlbedoTex = -1;
     GLint m_uHasNormalTex = -1, m_uNormalTex = -1, m_uHasMetRoughTex = -1, m_uMetRoughTex = -1;

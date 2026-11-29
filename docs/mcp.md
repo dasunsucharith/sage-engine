@@ -58,7 +58,8 @@ Add this to the client's MCP configuration, using the full path to your project:
 | `set_transform` | Move, rotate and/or scale an entity (instant, no interpolation slide). |
 | `set_visible` / `destroy` | Show, hide or remove an entity. |
 | `get_camera` / `set_camera` | Read or move the game camera. |
-| `screenshot` | Returns the 3D view as an **image the assistant can see** (JPEG, default ≤1024 px wide). `camera_position` + `camera_target` render from any viewpoint **without** moving the game camera. |
+| `screenshot` | Returns the 3D view as an **image the assistant can see** (JPEG, default ≤1024 px wide). `camera_position` + `camera_target` render from any viewpoint **without** moving the game camera. `include_ui: true` also draws the game's menus/HUD. |
+| `send_input` | Simulates the player through the real input path: `click: [x, y]` (window pixels, `button` left/right/middle), `move: [x, y]` or `key: "Escape"`. Pair it with `screenshot` + `include_ui` to test menus. |
 | `get_logs` | Recent engine log lines (`after` = only newer lines, `errors_only`). |
 | `get_performance` | Live FPS, frame time, CPU sections, GPU passes, draw calls (single-frame snapshot). |
 | `run_lua` | Run sandboxed Lua with the full [Lua API](lua_api.md). Expressions return their value; `print` output is returned; 1 s time limit. Pass `resource` (e.g. `"shardfall"`) to run inside that game script, so its globals are visible: `Player.x`, `Shardfall.thirdPerson = true`. |
@@ -91,7 +92,8 @@ Anything can drive the game through the same port: test scripts, editors, other 
 | `set_transform` | `id`, `position?`, `rotation?`, `scale?`, `teleport?` (default true) |
 | `set_visible` | `id`, `visible` |
 | `set_camera` | `position?`, `target?`, `fov?` |
-| `screenshot` | `maxWidth?` (default 1024, 0 = full size), `format?` (`jpg`/`png`), `camera? {position, target, fov?}`. Returns `{path}` to the saved image. |
+| `screenshot` | `maxWidth?` (default 1024, 0 = full size), `format?` (`jpg`/`png`), `camera? {position, target, fov?}`, `ui?` (draw the game menus). Returns `{path}` to the saved image. |
+| `input` | `click? [x, y]` + `button?`, `move? [x, y]`, or `key?` (SDL key name). Queued like real input for the next frame. |
 | `get_logs` | `after?`, `limit?`, `errorsOnly?` |
 | `run_lua` | `code`, `resource?`. Returns `{ok, output}`. |
 
