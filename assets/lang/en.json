@@ -1,0 +1,52 @@
+{
+  "_comment": "SAGE engine strings in English: labels of the engine's own settings. Every other language falls back to this file. Format: docs/translations.md.",
+  "_language": "English",
+  "setting": {
+    "graphics.preset": { "label": "Quality preset", "description": "Sets many options at once. Changing any of them switches to Custom." },
+    "graphics.displayMode": { "label": "Display mode" },
+    "graphics.resolution": { "label": "Resolution", "description": "Window size, and the screen mode in fullscreen. Borderless uses the desktop size." },
+    "graphics.vsync": { "label": "VSync", "description": "Sync to the monitor refresh rate (no tearing)." },
+    "graphics.fpsLimit": { "label": "Frame rate limit", "description": "0 = unlimited" },
+    "graphics.fov": { "label": "Field of view" },
+    "graphics.renderDistance": { "label": "Render distance", "description": "Each chunk is 16 m." },
+    "graphics.shadows": { "label": "Shadows" },
+    "graphics.ssao": { "label": "Ambient occlusion (SSAO)" },
+    "graphics.ssr": { "label": "Reflections (SSR)" },
+    "graphics.bloom": { "label": "Bloom" },
+    "graphics.godRays": { "label": "God rays" },
+    "graphics.fxaa": { "label": "Anti-aliasing (FXAA)" },
+    "graphics.cloudShadows": { "label": "Cloud shadows" },
+    "graphics.bevelStrength": { "label": "Block edge bevel", "description": "How rounded block edges look." },
+    "graphics.normalMaps": { "label": "Surface detail", "description": "Strength of block normal maps." },
+    "graphics.brightness": { "label": "Brightness" },
+    "audio.master": { "label": "Master volume" },
+    "audio.effects": { "label": "Effects" },
+    "audio.ambience": { "label": "Ambience" },
+    "audio.music": { "label": "Music" },
+    "audio.ui": { "label": "Interface" },
+    "audio.muteUnfocused": { "label": "Mute when in background" },
+    "controls.mouseSensitivity": { "label": "Mouse sensitivity" },
+    "controls.invertY": { "label": "Invert mouse Y" },
+    "controls.toggleSprint": { "label": "Toggle sprint", "description": "Press once instead of holding." },
+    "controls.gamepadLookSpeed": { "label": "Gamepad look speed" },
+    "controls.stickDeadzone": { "label": "Stick dead zone", "description": "Ignore small stick movements (worn sticks drift)." },
+    "accessibility.language": { "label": "Language", "description": "Menus and on-screen text." },
+    "accessibility.uiScale": { "label": "Interface scale" },
+    "accessibility.reduceMotion": { "label": "Reduce camera motion", "description": "Less head bob and shake." },
+    "accessibility.subtitles": { "label": "Subtitles" }
+  },
+  "choice": {
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "ultra": "Ultra",
+    "custom": "Custom",
+    "windowed": "Windowed",
+    "borderless": "Borderless",
+    "fullscreen": "Fullscreen"
+  },
+  "unit": {
+    "chunks": "chunks",
+    "fps": "fps"
+  }
+}

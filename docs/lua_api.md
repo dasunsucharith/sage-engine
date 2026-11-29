@@ -72,6 +72,9 @@ Resources run in a sandbox so a downloaded mod cannot damage the player's machin
 | `input.getMouseWheel()` | Returns the wheel movement since the previous `onTick` (positive = away from you). |
 | `input.isActionDown(name)` / `input.wasActionPressed(name)` / `input.wasActionReleased(name)` | Rebindable **actions** declared in the resource's `input.json` ("jump", "forward"...). Prefer these over raw keys. See [Settings and Input](settings_and_input.md#4-input-actions) |
 | `input.actions()`, `input.startRebind(name, slot)`, `input.isRebinding()`, `input.cancelRebind()`, `input.setBinding(name, slot, key)`, `input.resetBindings([name])`, `input.bindingConflicts(name, key)` | Build a controls menu and let players rebind. Details in [Settings and Input](settings_and_input.md#rebinding) |
+| `input.isGamepadConnected()` | `true` while any gamepad is connected. |
+| `input.getGamepadAxis(name)` | `"LeftX"`, `"LeftY"`, `"RightX"`, `"RightY"` (-1..1, Y positive down, dead zone applied) or `"LeftTrigger"`, `"RightTrigger"` (0..1). |
+| `input.isGamepadDown(button)` / `input.wasGamepadPressed(button)` | Raw gamepad buttons with Xbox names: `"A"`, `"B"`, `"X"`, `"Y"`, `"Start"`, `"Back"`, `"LeftShoulder"`, `"DpadUp"`... Prefer actions (`"gamepad": "PadA"` in `input.json`) for gameplay. See [Gamepads](settings_and_input.md#gamepads). |
 | `input.setMouseLocked(locked)` | `true` hides the cursor and keeps it inside the window, reporting unlimited motion (first-person mouse look). Unlock it for menus. |
 | `input.isMouseLocked()` | Returns whether the mouse is locked. |
 
@@ -205,7 +208,7 @@ Right-handed 3D coordinates in meters: **`+Y` is up**, **`+Z` is forward** (`yaw
 | `settings.set(key, value)` | Validates, stores, applies and (shortly after) saves. Returns `ok, errorMessage`. |
 | `settings.reset(keyOrCategory)` | Back to the default (one key, or a whole category such as `"audio"`). |
 | `settings.applyPreset(presetKey, name)` | e.g. `settings.applyPreset("graphics.preset", "low")`. |
-| `settings.categories()` / `settings.list([category])` | Everything needed to build a settings screen: key, type, label, description, unit, min/max/step, choices, value, default. |
+| `settings.categories()` / `settings.list([category])` | Everything needed to build a settings screen: key, type, label, description, unit, min/max/step, choices, `choiceLabels`, value, default. Labels are in the player's language. |
 
 > Graphics effect settings are **upper limits**: `world.setBloom(true)` has no effect if the player turned bloom off.
 
@@ -219,6 +222,17 @@ Right-handed 3D coordinates in meters: **`+Y` is up**, **`+Z` is forward** (`yaw
 | `gameui.setClass(doc, id, class, on)`, `gameui.setStyle(doc, id, prop, value)`, `gameui.setAttribute(doc, id, name, value)` | Change appearance. |
 | `gameui.getValue(doc, id)`, `gameui.setValue(doc, id, value)`, `gameui.focus(doc, id)` | Form controls and keyboard focus. |
 | `gameui.isAvailable()`, `gameui.wantsMouse()` | RmlUi running? Mouse over an interactive element? |
+| `gameui.reloadCount()` | Goes up whenever documents reload (an `.rml`/`.rcss` file was saved, or the language changed). Text set with `setText`/`setRml` is lost then: refill it when this changes. |
+| `gameui.focused()` | `"doc:action"` of the element with keyboard/gamepad focus (`""` if none). For tests. |
+
+### `i18n` *(translations; see [Translations](translations.md))*
+| Function | Description |
+| :--- | :--- |
+| `i18n.t(key, ...)` | Text in the player's language from `lang/<code>.json`; extra arguments fill `{1}`, `{2}`. Falls back to English, then the key. |
+| `i18n.get(key, fallback)` | Like `t`, but returns `fallback` when no language has the string. |
+| `i18n.has(key)`, `i18n.language()`, `i18n.languages()`, `i18n.revision()` | Does the string exist? Current code (`"es"`); `{ {code, name} }` of every language; a number that changes with strings or language. |
+
+Choose the language with `settings.set("accessibility.language", "es")`. In `.rml` files write `@{key}`.
 
 ### `voxel` *(block worlds; see [Voxel Worlds](voxels.md))*
 Available when the scene has a `"voxel"` block (`voxel.isEnabled()`). Positions are **metres** unless the name says *block* (`bx, by, bz` = integer block coordinates; one block is 0.5 m).
@@ -226,6 +240,9 @@ Available when the scene has a `"voxel"` block (`voxel.isEnabled()`). Positions 
 | Function | Description |
 | :--- | :--- |
 | `voxel.isEnabled()` | `true` if this scene has a voxel world. |
+| `voxel.newWorld(seed)` | Throws the current voxel world away and generates a new one from the scene's settings with this seed: a number, or text (hashed, see below). Returns the seed used, or `nil, error`. See [New worlds and seeds](voxels.md#new-worlds-and-seeds). |
+| `voxel.seed()` | The current world's generator seed. |
+| `voxel.seedFromText(text)` | The seed a player's text stands for: digits are used as the number, other text is hashed, so `"Aethel"` is the same world on every machine. |
 | `voxel.blockSize()` | Block edge length in metres (`0.5`). |
 | `voxel.blockId(name)` | Numeric ID of a block type, or `nil` if unknown. Prefer names in your own code. |
 | `voxel.blockName(id)` | Name of a block ID (`""` if invalid). |
@@ -239,7 +256,7 @@ Available when the scene has a `"voxel"` block (`voxel.isEnabled()`). Positions 
 | `voxel.isAreaReady(x, y, z)` | `true` once the chunk at that point and its neighbours have been generated. Wait for this before spawning a player. |
 | `voxel.requestBreak(bx, by, bz [, actor])` | Asks the simulation to break a block; checked and applied in the next fixed tick. Returns a request number. `actor` = `{ eye = {x,y,z}, feet = {x,y,z}, halfWidth, height }` enables the reach check. |
 | `voxel.requestPlace(bx, by, bz, block [, actor])` | Asks to place `block` (name or ID). With an `actor` it is rejected if it would overlap the actor's body or is out of reach. |
-| `voxel.events()` | Everything that happened since the last call: array of `{ type = "changed" or "rejected", x, y, z, old, new, request, reason }`. |
+| `voxel.events()` | Everything that happened since the last call: array of `{ type = "changed" or "rejected", x, y, z, old, new, request, reason, reasonCode }`. `reason` is English; `reasonCode` (`"not_loaded"`, `"out_of_reach"`, `"no_block"`, `"unknown_block"`, `"occupied"`, `"player_inside"`) is for translated messages. |
 | `voxel.setBlock(bx, by, bz, block)` | Changes a block **immediately, without checks** (server-side tools only, e.g. world builders). Returns `false` if the chunk isn't loaded. |
 | `voxel.raycast(x, y, z, dx, dy, dz [, maxDist])` | First solid block along a ray (default 8 m). Returns `nil` or `{ x, y, z, nx, ny, nz, px, py, pz, distance, id, name, sound }`: the block, the face normal, and `px, py, pz` = the empty block in front of that face (where a placed block goes). |
 | `voxel.moveBox(x, y, z, halfWidth, height, dx, dy, dz [, stepHeight])` | Moves an upright box (feet at `x, y, z`) through the blocks, sliding along walls. With `stepHeight > 0` a grounded box climbs ledges up to that height. Returns `{ x, y, z, onGround, hitX, hitZ, hitFloor, hitCeiling, stepped }`. |

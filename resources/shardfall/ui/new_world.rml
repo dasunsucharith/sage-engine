@@ -1,0 +1,36 @@
+<rml>
+<head>
+    <title>Shardfall: New World</title>
+    <link type="text/rcss" href="shardfall.rcss"/>
+    <style>
+        body { background-color: #05080ec8; }
+        #box { position: absolute; left: 50%; top: 50%; width: 620dp; margin-left: -310dp; margin-top: -250dp; }
+        #box label { display: block; font-size: 17dp; color: #d8c79b; letter-spacing: 1dp; margin: 14dp 0 8dp 0; }
+        #seedrow { display: flex; flex-direction: row; }
+        #seedrow input.text { flex: 1; margin-right: 10dp; }
+        #seedrow button { margin: 0; }
+        #hint { margin-top: 10dp; }
+        #bottom { display: flex; flex-direction: row; justify-content: space-between; margin-top: 26dp; padding-top: 14dp; border-top: 1dp #ffffff22; }
+        #bottom button { width: auto; margin: 0; }
+        #note { margin-top: 16dp; font-size: 14dp; color: #8f887b; }
+    </style>
+</head>
+<body>
+    <!-- Driven by resources/shardfall/frontend.lua: "create" reads the seed field and calls voxel.newWorld(). -->
+    <div id="box" class="panel">
+        <h2>@{newWorld.title}</h2>
+        <label for="seed">@{newWorld.seed}</label>
+        <div id="seedrow">
+            <input type="text" id="seed" data-action="seed" maxlength="40" value=""/>
+            <button class="secondary" data-action="random_seed">@{newWorld.random}</button>
+        </div>
+        <p id="hint" class="muted">@{newWorld.seedHint}</p>
+        <div id="bottom">
+            <button class="secondary" data-action="back">@{newWorld.back}</button>
+            <button data-action="create" autofocus>@{newWorld.create}</button>
+        </div>
+        <button class="secondary" id="continue" data-action="continue">@{newWorld.continue}</button>
+        <div id="note">@{newWorld.savesNote}</div>
+    </div>
+</body>
+</rml>

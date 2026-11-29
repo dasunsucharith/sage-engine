@@ -185,6 +185,22 @@ bool Engine::initialize() {
         return false;
     }
 
+    {
+        // Resolution choices are whatever this monitor supports, so the setting is declared
+        // now that the window exists (a value saved earlier is picked up by declare()).
+        SettingDef res;
+        res.key = "graphics.resolution";
+        res.type = SettingDef::Type::Choice;
+        res.label = "Resolution";
+        res.description = "Window size, and the screen mode in fullscreen. Borderless uses the desktop size.";
+        for (const auto& [w, h] : m_window.availableResolutions()) res.choices.push_back(std::to_string(w) + "x" + std::to_string(h));
+        const std::string current = std::to_string(m_window.width()) + "x" + std::to_string(m_window.height());
+        if (std::find(res.choices.begin(), res.choices.end(), current) == res.choices.end()) res.choices.push_back(current);
+        res.defaultValue = current;
+        res.order = 25; // Right after the display mode (engine settings are numbered 10, 20, 30...)
+        m_settings.declare(std::move(res));
+    }
+
     const fs::path resolvedResources = resolveProjectPath(m_config.resourcesPath);
     m_projectRoot = resolvedResources.parent_path();
     if (!m_config.iconPath.empty()) m_window.setIconFromPng(resolveProjectPath(m_config.iconPath).string());
@@ -279,6 +295,8 @@ bool Engine::initialize() {
     m_lua.setResourceFilter(m_config.onlyResource);
     m_lua.setSettings(&m_settings, &m_actions);
     m_lua.setGameUI(&m_gameUI);
+    m_gameUI.setLocalization(&m_localization);
+    m_lua.setLocalization(&m_localization, m_projectRoot / "assets" / "lang");
     m_lua.initialize(resolvedResources, m_world, m_physics, m_audio, m_input, std::move(callbacks));
     if (m_renderer) {
         // Pre-warm all scene & Lua .glb models, 3D terrain & instanced grass BEFORE Frame 1 (eliminates v1.3 226ms hitch!)
@@ -350,7 +368,14 @@ void Engine::applySettings(bool force) {
     const Settings& s = m_settings;
 
     m_window.setVSync(s.getBool("graphics.vsync"));
-    if (m_config.maxFrames == 0) m_window.setDisplayMode(s.getString("graphics.displayMode"));
+    if (m_config.maxFrames == 0) {
+        if (!m_config.resolutionFromCommandLine) {
+            const std::string res = s.getString("graphics.resolution");
+            const auto x = res.find('x');
+            if (x != std::string::npos) m_window.setResolution(std::atoi(res.c_str()), std::atoi(res.c_str() + x + 1));
+        }
+        m_window.setDisplayMode(s.getString("graphics.displayMode"));
+    }
     if (m_renderer) {
         GraphicsOptions g;
         g.shadows = s.getBool("graphics.shadows", true);
@@ -371,6 +396,22 @@ void Engine::applySettings(bool force) {
     m_audio.setBusVolume(AudioEngine::Bus::Ambience, s.getFloat("audio.ambience", 0.8f));
     m_audio.setBusVolume(AudioEngine::Bus::Ui, s.getFloat("audio.ui", 0.8f));
     m_gameUI.setScale(s.getFloat("accessibility.uiScale", 1.0f));
+    // Language: open menus reload so their @{key} text is translated again (scripts refill
+    // the text they set themselves when gameui.reloadCount() changes).
+    const std::string language = s.getString("accessibility.language", "en");
+    if (language != m_localization.language()) m_localization.setLanguage(language);
+    syncUiLanguage();
+
+    m_input.setStickDeadzone(s.getFloat("controls.stickDeadzone", 0.18f));
+}
+
+void Engine::syncUiLanguage() {
+    // Documents opened before the language changed still show the old text: reload them.
+    if (m_uiLanguage.empty()) m_uiLanguage = m_localization.language();
+    if (m_localization.language() == m_uiLanguage) return;
+    m_uiLanguage = m_localization.language();
+    m_gameUI.reloadDocuments();
+    std::cout << "[SAGE][Lang] Language: " << m_localization.languageName(m_uiLanguage) << "\n";
 }
 
 void Engine::saveSettings() {
@@ -427,6 +468,7 @@ void Engine::render(double elapsedSeconds) {
     }
     const ClearColor clearColor{0.05f, 0.07f, 0.11f, 1.0f};
     applySettings(false);
+    syncUiLanguage();
     updateVoxels();
     renderWorldInterpolated(clearColor, elapsedSeconds);
 
@@ -860,6 +902,11 @@ int Engine::run() {
             hotReloadTimer = 0.0;
             CpuScope scope(m_cpuProfiler, "hotReload");
             m_gameUI.checkHotReload();
+            // A saved lang/*.json: new strings, and menus reload so @{key} text updates.
+            if (m_localization.reloadIfChanged()) {
+                declareLanguageSetting(m_settings, m_localization); // A new <code>.json adds a language
+                m_gameUI.reloadDocuments();
+            }
             if (!checkSceneHotReload() && m_lua.checkHotReload()) {
                 m_scriptTitle.clear();
             }

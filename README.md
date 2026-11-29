@@ -20,7 +20,8 @@
 | [**Engine Architecture**](docs/architecture.md) | C++20 subsystem map, graphics/physics/audio pipelines, and design principles |
 | [**Voxel Worlds (Block Games)**](docs/voxels.md) | Small beveled blocks, worker-thread streaming, break/place, voxel characters and material sounds: all from JSON, PNGs and Lua. Try `sage.exe --shardfall` |
 | [**Game Menus (RmlUi)**](docs/game_ui.md) | Main menus, settings screens and HUDs written as RML/RCSS (HTML/CSS-like) files, hot-reloaded and driven from Lua |
-| [**Settings & Rebindable Controls**](docs/settings_and_input.md) | Typed player options saved to settings.json (presets, volume buses, graphics limits) and input actions players can rebind |
+| [**Settings & Rebindable Controls**](docs/settings_and_input.md) | Typed player options saved to settings.json (presets, volume buses, graphics limits) and input actions players can rebind, on keyboard, mouse or gamepad |
+| [**Translations**](docs/translations.md) | One JSON file per language, `@{key}` in menus, `i18n.t()` in Lua, English fallback and hot reload |
 | [**Packaging a Game (.exe + zip)**](docs/packaging.md) | Build a double-clickable game executable (e.g. `Shardfall.exe`) with its own icon, and pack a zip players can download |
 | [**Shardfall (flagship game) & Roadmap**](docs/shardfall/README.md) | The voxel survival adventure being built on SAGE, its design document, and the joint engine + game [roadmap](docs/roadmap.md) |
 | [**Architecture Decision Records**](docs/adr/README.md) | Why each major technical choice was made (block size, world layout, multiplayer-ready design, UI library, saves) |

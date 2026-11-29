@@ -31,6 +31,7 @@ std::string keyName(Key key) {
 
 std::string InputBinding::name() const {
     if (device == Device::Key) return keyName(key);
+    if (device == Device::Pad) return std::string("Pad") + padButtonName(pad);
     if (device == Device::Mouse) {
         switch (button) {
         case MouseButton::Left: return "MouseLeft";
@@ -49,6 +50,14 @@ InputBinding InputBinding::parse(const std::string& name) {
     if (lower == "mouseleft") { b.device = Device::Mouse; b.button = MouseButton::Left; return b; }
     if (lower == "mouseright") { b.device = Device::Mouse; b.button = MouseButton::Right; return b; }
     if (lower == "mousemiddle") { b.device = Device::Mouse; b.button = MouseButton::Middle; return b; }
+    if (lower.rfind("pad", 0) == 0) {
+        const PadButton p = padButtonFromName(name.substr(3));
+        if (p != PadButton::Count) {
+            b.device = Device::Pad;
+            b.pad = p;
+        }
+        return b;
+    }
     const Key k = keyFromName(name);
     if (k != Key::Unknown) {
         b.device = Device::Key;
@@ -65,6 +74,14 @@ void InputActions::declare(const std::string& name, const std::string& label, co
     a.category = category.empty() ? "General" : category;
     for (int i = 0; i < kSlots && i < static_cast<int>(defaultBindings.size()); ++i) {
         a.defaults[static_cast<std::size_t>(i)] = InputBinding::parse(defaultBindings[static_cast<std::size_t>(i)]);
+    }
+    // A gamepad binding listed among the keyboard ones moves to the gamepad slot.
+    for (int i = 0; i < kGamepadSlot; ++i) {
+        auto& b = a.defaults[static_cast<std::size_t>(i)];
+        if (b.device == InputBinding::Device::Pad) {
+            if (!a.defaults[kGamepadSlot].isSet()) a.defaults[kGamepadSlot] = b;
+            b = {};
+        }
     }
     a.bindings = a.defaults;
     if (Action* existing = findMutable(name)) {
@@ -102,6 +119,17 @@ bool InputActions::declareFromJson(const std::string& jsonText, const std::strin
                 bindings.push_back(s);
             }
         }
+        while (bindings.size() < static_cast<std::size_t>(kGamepadSlot)) bindings.push_back("");
+        if (bindings.size() > static_cast<std::size_t>(kGamepadSlot)) bindings.resize(kGamepadSlot);
+        if (a.contains("gamepad")) {
+            const std::string g = a["gamepad"].is_string() ? a["gamepad"].get<std::string>() : "";
+            const InputBinding gb = InputBinding::parse(g);
+            if (!g.empty() && gb.device != InputBinding::Device::Pad) {
+                error = where + ".gamepad: unknown gamepad button \"" + g + "\" (e.g. PadA, PadRightTrigger, PadLeftStickUp)";
+                return false;
+            }
+            bindings.push_back(g);
+        }
         declare(a["name"].get<std::string>(), a.value("label", std::string()), a.value("category", std::string()), bindings);
     }
     return true;
@@ -121,11 +149,13 @@ InputActions::Action* InputActions::findMutable(const std::string& name) {
 
 namespace {
 bool bindingDown(const InputBinding& b, const InputState& in) {
+    if (b.device == InputBinding::Device::Pad) return in.isPadDown(b.pad);
     if (b.device == InputBinding::Device::Key) return in.isKeyDown(b.key);
     if (b.device == InputBinding::Device::Mouse) return in.isMouseButtonDown(b.button);
     return false;
 }
 bool bindingPressed(const InputBinding& b, const InputState& in) {
+    if (b.device == InputBinding::Device::Pad) return in.wasPadPressedThisTick(b.pad);
     if (b.device == InputBinding::Device::Key) return in.wasKeyPressedThisTick(b.key);
     if (b.device == InputBinding::Device::Mouse) return in.wasMouseButtonPressedThisTick(b.button);
     return false;
@@ -201,6 +231,23 @@ bool InputActions::updateCapture(const InputState& in) {
         return false;
     }
     InputBinding got;
+    if (m_captureSlot == kGamepadSlot) {
+        if (in.wasPadPressedThisTick(PadButton::Back)) { // Back cancels a gamepad capture
+            cancelCapture();
+            return false;
+        }
+        for (std::size_t p = 0; p < static_cast<std::size_t>(PadButton::Count); ++p) {
+            if (in.wasPadPressedThisTick(static_cast<PadButton>(p))) {
+                got.device = InputBinding::Device::Pad;
+                got.pad = static_cast<PadButton>(p);
+                break;
+            }
+        }
+        if (!got.isSet()) return false;
+        bind(m_captureAction, m_captureSlot, got);
+        cancelCapture();
+        return true;
+    }
     for (std::size_t k = 1; k < static_cast<std::size_t>(Key::Count); ++k) {
         if (in.wasKeyPressedThisTick(static_cast<Key>(k))) {
             got.device = InputBinding::Device::Key;
@@ -241,7 +288,9 @@ void InputActions::loadOverrides(const json& data) {
         if (!a || !list.is_array()) continue;
         for (int i = 0; i < kSlots; ++i) {
             const std::size_t si = static_cast<std::size_t>(i);
-            a->bindings[si] = (si < list.size() && list[si].is_string()) ? InputBinding::parse(list[si].get<std::string>()) : InputBinding{};
+            // Saves from older versions may have fewer slots: missing ones keep their default.
+            if (si >= list.size()) a->bindings[si] = a->defaults[si];
+            else a->bindings[si] = list[si].is_string() ? InputBinding::parse(list[si].get<std::string>()) : InputBinding{};
         }
     }
 }

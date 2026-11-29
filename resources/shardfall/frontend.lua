@@ -1,14 +1,22 @@
--- Shardfall front end: main menu, loading screen, pause menu and settings (Milestone 2).
+-- Shardfall front end: main menu, new world, loading screen, pause menu and settings
+-- (Milestone 2).
 --
 -- Screens are RML/RCSS files in ui/ (HTML/CSS-like, hot-reloaded on save). This script
 -- only opens them and reacts to clicks: gameui.events() reports each click/change with the
 -- element's data-action. The settings screen is generated from settings.list() and
 -- input.actions(), so new engine or game settings appear automatically.
--- Guides: docs/game_ui.md, docs/settings_and_input.md.
+-- Every visible word comes from lang/<language>.json: @{key} inside the .rml files and
+-- i18n.t("key") here, so the game can be translated without touching code.
+-- Guides: docs/game_ui.md, docs/settings_and_input.md, docs/translations.md.
 
 Frontend = {
     state = "menu",          -- "menu" | "loading" | "playing" | "paused"
     settingsOpen = false,
+    newWorldOpen = false,    -- The New World screen over the main menu
+    hasWorld = false,        -- A world was played this session ("Continue" is offered)
+    seed = nil,              -- Seed of the world being played
+    uiReloads = -1,          -- gameui.reloadCount() when our Lua-set text was last filled in
+    focusX = 0.0, focusZ = 0.0, -- What the menu camera circles (the spawn point of a new world)
     docs = {},
     tab = "graphics",
     loadingTime = 0.0,
@@ -17,20 +25,18 @@ Frontend = {
 }
 
 local UI = "resources/shardfall/ui/"
-local TABS = {
-    { id = "graphics", label = "Graphics" },
-    { id = "audio", label = "Audio" },
-    { id = "controls", label = "Controls" },
-    { id = "gameplay", label = "Gameplay" },
-    { id = "accessibility", label = "Accessibility" },
-}
-local TIPS = {
-    "Single blocks are climbed automatically: no need to jump up every step.",
-    "Press V to switch between first and third person.",
-    "Press F to fly. Space goes up, Ctrl goes down.",
-    "Every control can be rebound in Settings > Controls.",
-    "The shard on your chest is where Pip sleeps. Restore the Heartstones to wake it.",
-}
+local TABS = { "graphics", "audio", "controls", "gameplay", "accessibility" }
+
+-- Loading tips are loading.tips.1, .2, ... in the language files (a translation may have
+-- more or fewer).
+local function tipCount()
+    local n = 0
+    while i18n.has("loading.tips." .. (n + 1)) do n = n + 1 end
+    return math.max(n, 1)
+end
+local function tip(i)
+    return i18n.t("loading.tips." .. i)
+end
 
 -- Text that goes inside RML markup must be escaped like HTML.
 local function esc(s)
@@ -38,26 +44,24 @@ local function esc(s)
     return (s:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;"))
 end
 
-local function capitalize(s)
-    return (s:gsub("^%l", string.upper))
-end
-
 local function click()
     audio.playUi("assets/audio/shardfall/ui_click.wav", 0.8)
 end
 
+-- Binding names as players know them: binding.<name> / binding.pad.<button> in the
+-- language files (Xbox-style short names for the gamepad), else the name itself (letters).
 local function prettyBinding(name)
-    if name == nil or name == "" then return "—" end
-    local nice = {
-        MouseLeft = "Left mouse", MouseRight = "Right mouse", MouseMiddle = "Middle mouse",
-        LeftShift = "Left Shift", RightShift = "Right Shift", LeftControl = "Left Ctrl", RightControl = "Right Ctrl",
-    }
-    return nice[name] or name
+    if name == nil or name == "" then return i18n.get("binding.none", "—") end
+    if name:sub(1, 3) == "Pad" then
+        local short = name:sub(4)
+        return i18n.get("binding.pad." .. short, short)
+    end
+    return i18n.get("binding." .. name, name)
 end
 
 local function formatValue(def, v)
     if v == nil then return "" end
-    if def.key == "graphics.fpsLimit" and v == 0 then return "Unlimited" end
+    if def.key == "graphics.fpsLimit" and v == 0 then return i18n.t("settings.unlimited") end
     if def.unit == "%" then return string.format("%d%%", math.floor(v * 100 + 0.5)) end
     if def.type == "int" then return string.format("%d%s", v, def.unit ~= "" and (" " .. def.unit) or "") end
     if def.step and def.step >= 1 then return string.format("%d%s", math.floor(v + 0.5), def.unit) end
@@ -74,15 +78,17 @@ local function settingRow(def)
     defsByKey[def.key] = def
     local action = 'id="ctl_' .. esc(def.key) .. '" data-action="set:' .. esc(def.key) .. '"'
     local label = '<div class="label">' .. esc(def.label)
-    if def.requiresRestart then label = label .. '<span class="restart">(restart)</span>' end
+    if def.requiresRestart then label = label .. '<span class="restart">' .. esc(i18n.t("settings.restart")) .. "</span>" end
     if def.description ~= "" then label = label .. '<span class="hint">' .. esc(def.description) .. "</span>" end
     label = label .. "</div>"
     if def.type == "bool" then
         return '<div class="row">' .. label .. '<input type="checkbox" ' .. action .. (def.value and ' checked=""' or "") .. "/></div>"
     elseif def.type == "choice" then
         local opts = {}
-        for _, c in ipairs(def.choices) do
-            opts[#opts + 1] = '<option value="' .. esc(c) .. '"' .. (c == def.value and ' selected=""' or "") .. ">" .. esc(capitalize(c)) .. "</option>"
+        for i, c in ipairs(def.choices) do
+            -- choiceLabels come translated (setting.<key>.choices.<c>, else choice.<c>).
+            local text = def.choiceLabels[i] or c
+            opts[#opts + 1] = '<option value="' .. esc(c) .. '"' .. (c == def.value and ' selected=""' or "") .. ">" .. esc(text) .. "</option>"
         end
         return '<div class="row">' .. label .. "<select " .. action .. ">" .. table.concat(opts) .. "</select></div>"
     elseif def.type == "int" or def.type == "float" then
@@ -97,14 +103,17 @@ local function controlsRows()
     local rows = {}
     -- Mouse settings first (the engine's "controls" category), then every action by category.
     for _, def in ipairs(settings.list("controls")) do rows[#rows + 1] = settingRow(def) end
+    rows[#rows + 1] = string.format('<div class="row"><div class="label"></div><span class="colhead">%s</span>' ..
+        '<span class="colhead">%s</span><span class="colhead">%s</span></div>',
+        esc(i18n.t("settings.primary")), esc(i18n.t("settings.secondary")), esc(i18n.t("settings.gamepad")))
     local lastCategory = nil
     for _, a in ipairs(input.actions()) do
-        if a.category ~= lastCategory then
-            rows[#rows + 1] = '<div class="group">' .. esc(a.category:upper()) .. "</div>"
-            lastCategory = a.category
+        if a.categoryId ~= lastCategory then
+            rows[#rows + 1] = '<div class="group">' .. esc(a.category) .. "</div>" -- Uppercased by the style sheet
+            lastCategory = a.categoryId
         end
         local buttons = {}
-        for slot = 1, 2 do
+        for slot = 1, 3 do
             local id = "bind_" .. a.name .. "_" .. slot
             buttons[#buttons + 1] = string.format('<button class="small" id="%s" data-action="bind:%s:%d">%s</button>',
                 esc(id), esc(a.name), slot, esc(prettyBinding(a.bindings[slot])))
@@ -117,9 +126,9 @@ end
 function Frontend.buildSettings()
     local doc = Frontend.docs.settings
     local tabs = {}
-    for _, t in ipairs(TABS) do
+    for _, id in ipairs(TABS) do
         tabs[#tabs + 1] = string.format('<button class="tab%s" data-action="tab:%s">%s</button>',
-            t.id == Frontend.tab and " selected" or "", t.id, t.label)
+            id == Frontend.tab and " selected" or "", id, esc(i18n.t("settings.tab." .. id)))
     end
     gameui.setRml(doc, "tabs", table.concat(tabs))
     local rows
@@ -131,7 +140,7 @@ function Frontend.buildSettings()
         rows = table.concat(list)
     end
     gameui.setRml(doc, "content", rows)
-    gameui.setText(doc, "status", "Changes apply and save immediately.")
+    gameui.setText(doc, "status", i18n.t("settings.saved"))
 end
 
 function Frontend.openSettings(tab)
@@ -168,9 +177,9 @@ local function handleSettingsEvent(e)
         click()
         input.startRebind(name, tonumber(slot))
         rebindingButton = "bind_" .. name .. "_" .. slot
-        gameui.setText(Frontend.docs.settings, rebindingButton, "Press a key...")
+        gameui.setText(Frontend.docs.settings, rebindingButton, i18n.t("settings.pressKey"))
         gameui.setClass(Frontend.docs.settings, rebindingButton, "capturing", true)
-        gameui.setText(Frontend.docs.settings, "status", "Press a key or mouse button (Esc cancels).")
+        gameui.setText(Frontend.docs.settings, "status", i18n.t("settings.pressKeyHelp"))
         return
     end
 
@@ -199,6 +208,61 @@ local function handleSettingsEvent(e)
 end
 
 -- ---------------------------------------------------------------------------------------
+-- New world screen (ui/new_world.rml)
+-- ---------------------------------------------------------------------------------------
+local function openNewWorld()
+    Frontend.newWorldOpen = true
+    gameui.setValue(Frontend.docs.newWorld, "seed", "")
+    gameui.setStyle(Frontend.docs.newWorld, "continue", "display", Frontend.hasWorld and "block" or "none")
+    gameui.show(Frontend.docs.newWorld, true)
+end
+
+local function closeNewWorld()
+    Frontend.newWorldOpen = false
+    gameui.hide(Frontend.docs.newWorld)
+end
+
+-- Generates the world for a seed (the text a player typed; empty = random) and starts
+-- loading it. Also handy from tools: run_lua { code = "Frontend.createWorld('Aethel')" }.
+function Frontend.createWorld(seedText)
+    seedText = tostring(seedText or ""):match("^%s*(.-)%s*$")
+    local seed = seedText ~= "" and seedText or math.random(1, 2147483646)
+    local used, err = voxel.newWorld(seed)
+    if not used then
+        sage.log("[Shardfall] Could not create the world: " .. tostring(err))
+        return false
+    end
+    Frontend.seed = math.floor(used)
+    Frontend.hasWorld = true
+    Shardfall.resetForNewWorld()
+    closeNewWorld()
+    Frontend.setState("loading")
+    return true
+end
+
+local function handleNewWorldEvent(e)
+    if e.type ~= "click" then return end
+    local a = e.action
+    if a == "back" then click(); closeNewWorld()
+    elseif a == "random_seed" then
+        click()
+        gameui.setValue(Frontend.docs.newWorld, "seed", tostring(math.random(1, 2147483646)))
+    elseif a == "create" then click(); Frontend.createWorld(gameui.getValue(Frontend.docs.newWorld, "seed"))
+    elseif a == "continue" then click(); closeNewWorld(); Frontend.setState("loading")
+    end
+end
+
+-- Text this script puts on screen (as opposed to @{key} text in the .rml files) is lost
+-- when documents reload (an .rml file was saved, or the language changed): fill it in again.
+local function refreshScriptText()
+    local d = Frontend.docs
+    if Frontend.settingsOpen then Frontend.buildSettings() end
+    gameui.setText(d.loading, "tip", tip(Frontend.tipIndex))
+    gameui.setText(d.pause, "seedinfo", Frontend.seed and i18n.t("newWorld.seedUsed", Frontend.seed) or "")
+    gameui.setStyle(d.newWorld, "continue", "display", Frontend.hasWorld and "block" or "none")
+end
+
+-- ---------------------------------------------------------------------------------------
 -- Screens and states
 -- ---------------------------------------------------------------------------------------
 function Frontend.init()
@@ -211,6 +275,8 @@ function Frontend.init()
     Frontend.docs.pause = gameui.open(UI .. "pause_menu.rml")
     Frontend.docs.loading = gameui.open(UI .. "loading.rml")
     Frontend.docs.settings = gameui.open(UI .. "settings.rml")
+    Frontend.docs.newWorld = gameui.open(UI .. "new_world.rml")
+    Frontend.uiReloads = gameui.reloadCount()
     Frontend.setState("menu")
 end
 
@@ -220,16 +286,18 @@ function Frontend.setState(state)
     if not d.menu then return end
     for _, doc in pairs({ d.menu, d.pause, d.loading }) do gameui.hide(doc) end
     if Frontend.settingsOpen then closeSettings() end
+    if Frontend.newWorldOpen then closeNewWorld() end
     if state == "menu" then
         gameui.show(d.menu)
         input.setMouseLocked(false)
     elseif state == "loading" then
         Frontend.loadingTime = 0.0
-        Frontend.tipIndex = math.random(#TIPS)
-        gameui.setText(d.loading, "tip", TIPS[Frontend.tipIndex])
+        Frontend.tipIndex = math.random(tipCount())
+        gameui.setText(d.loading, "tip", tip(Frontend.tipIndex))
         gameui.show(d.loading)
         input.setMouseLocked(false)
     elseif state == "paused" then
+        gameui.setText(d.pause, "seedinfo", Frontend.seed and i18n.t("newWorld.seedUsed", Frontend.seed) or "")
         gameui.show(d.pause, true)
         input.setMouseLocked(false)
     elseif state == "playing" then
@@ -241,10 +309,12 @@ end
 function Frontend.menuCamera(dt)
     Frontend.menuAngle = Frontend.menuAngle + dt * 0.035
     local a = Frontend.menuAngle
-    local cx, cz = math.sin(a) * 46.0, math.cos(a) * 46.0
+    local fx, fz = Frontend.focusX, Frontend.focusZ
+    local cx, cz = fx + math.sin(a) * 46.0, fz + math.cos(a) * 46.0
     local ground = voxel.surfaceY(cx, cz)
-    camera.setPosition(cx, math.max(ground + 16.0, 32.0), cz)
-    camera.setTarget(math.sin(a + 1.3) * 12.0, 20.0, math.cos(a + 1.3) * 12.0)
+    local centre = voxel.surfaceY(fx, fz)
+    camera.setPosition(cx, math.max(ground + 16.0, centre + 12.0, 32.0), cz)
+    camera.setTarget(fx + math.sin(a + 1.3) * 12.0, math.max(20.0, centre + 4.0), fz + math.cos(a + 1.3) * 12.0)
     camera.setFov(60)
 end
 
@@ -257,17 +327,24 @@ function Frontend.updateLoading(dt, spawnReady)
     local fraction = (done + queued) > 0 and done / (done + queued) or 0
     if spawnReady then fraction = math.max(fraction, 0.9) end
     gameui.setStyle(Frontend.docs.loading, "bar", "width", string.format("%d%%", math.floor(fraction * 100)))
-    gameui.setText(Frontend.docs.loading, "detail", string.format("%d chunks ready, %d to go", done, queued))
+    gameui.setText(Frontend.docs.loading, "detail", i18n.t("loading.detail", done, queued))
     if Frontend.loadingTime > 6.0 then
         Frontend.loadingTime = 0.0
-        Frontend.tipIndex = Frontend.tipIndex % #TIPS + 1
-        gameui.setText(Frontend.docs.loading, "tip", TIPS[Frontend.tipIndex])
+        Frontend.tipIndex = Frontend.tipIndex % tipCount() + 1
+        gameui.setText(Frontend.docs.loading, "tip", tip(Frontend.tipIndex))
     end
 end
 
 -- Handles menu clicks and Escape. Returns nothing; changes Frontend.state.
 function Frontend.update(dt)
     if not Frontend.docs.menu then return end
+
+    -- Documents reloaded (language changed, or an .rml file was saved)? Refill our text.
+    local reloads = gameui.reloadCount()
+    if reloads ~= Frontend.uiReloads then
+        Frontend.uiReloads = reloads
+        refreshScriptText()
+    end
 
     -- Finished a key capture? Refresh the controls list. (The Escape that cancels a capture
     -- must not also close the settings screen, hence captureEnded.)
@@ -284,9 +361,11 @@ function Frontend.update(dt)
     for _, e in ipairs(gameui.events()) do
         if Frontend.settingsOpen and e.doc == Frontend.docs.settings then
             handleSettingsEvent(e)
+        elseif Frontend.newWorldOpen and e.doc == Frontend.docs.newWorld then
+            handleNewWorldEvent(e)
         elseif e.type == "click" then
             local a = e.action
-            if a == "play" then click(); Frontend.setState("loading")
+            if a == "play" then click(); openNewWorld()
             elseif a == "settings" then click(); openSettings()
             elseif a == "credits" then click(); gameui.setClass(Frontend.docs.menu, "credits", "open", true)
             elseif a == "close_credits" then click(); gameui.setClass(Frontend.docs.menu, "credits", "open", false)
@@ -297,8 +376,12 @@ function Frontend.update(dt)
         end
     end
 
-    if input.wasKeyPressed("Escape") and not input.isRebinding() and not captureEnded then
+    -- Escape, or Start / B on a gamepad (B only goes "back" inside menus).
+    local back = input.wasKeyPressed("Escape") or input.wasGamepadPressed("Start")
+        or (input.wasGamepadPressed("B") and (Frontend.settingsOpen or Frontend.newWorldOpen or Frontend.state == "paused"))
+    if back and not input.isRebinding() and not captureEnded then
         if Frontend.settingsOpen then click(); closeSettings()
+        elseif Frontend.newWorldOpen then click(); closeNewWorld()
         elseif Frontend.state == "playing" then click(); Frontend.setState("paused")
         elseif Frontend.state == "paused" then click(); Frontend.setState("playing")
         elseif Frontend.state == "menu" then gameui.setClass(Frontend.docs.menu, "credits", "open", false)

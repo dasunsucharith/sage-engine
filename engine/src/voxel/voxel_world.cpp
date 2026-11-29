@@ -462,27 +462,28 @@ void VoxelWorld::applyCommand(const VoxelCommand& cmd) {
     VoxelEvent ev;
     ev.pos = cmd.pos;
     ev.requestId = cmd.requestId;
-    const auto reject = [&](const std::string& why) {
+    const auto reject = [&](const char* code, const std::string& why) {
         ev.type = VoxelEvent::Type::Rejected;
+        ev.reasonCode = code;
         ev.reason = why;
         m_events.push_back(ev);
     };
-    if (!isChunkLoaded(chunkOf(cmd.pos))) return reject("that part of the world isn't loaded");
+    if (!isChunkLoaded(chunkOf(cmd.pos))) return reject("not_loaded", "that part of the world isn't loaded");
     const BlockId current = getBlock(cmd.pos);
     ev.oldBlock = current;
     if (cmd.hasActor) {
         const float cx = (static_cast<float>(cmd.pos.x) + 0.5f) * kBlockSize - cmd.eyeX;
         const float cy = (static_cast<float>(cmd.pos.y) + 0.5f) * kBlockSize - cmd.eyeY;
         const float cz = (static_cast<float>(cmd.pos.z) + 0.5f) * kBlockSize - cmd.eyeZ;
-        if (cx * cx + cy * cy + cz * cz > m_config.maxReach * m_config.maxReach) return reject("out of reach");
+        if (cx * cx + cy * cy + cz * cz > m_config.maxReach * m_config.maxReach) return reject("out_of_reach", "out of reach");
     }
     if (cmd.type == VoxelCommand::Type::Break) {
-        if (current == kAirBlock) return reject("there is no block there");
+        if (current == kAirBlock) return reject("no_block", "there is no block there");
         setBlock(cmd.pos, kAirBlock);
         ev.newBlock = kAirBlock;
     } else {
-        if (cmd.block == kAirBlock || !m_registry->isValid(cmd.block)) return reject("unknown block type");
-        if (m_registry->isSolid(current)) return reject("that space is already filled");
+        if (cmd.block == kAirBlock || !m_registry->isValid(cmd.block)) return reject("unknown_block", "unknown block type");
+        if (m_registry->isSolid(current)) return reject("occupied", "that space is already filled");
         if (cmd.hasActor && m_registry->isSolid(cmd.block) && cmd.halfWidth > 0.0f) {
             const float bx0 = static_cast<float>(cmd.pos.x) * kBlockSize, bx1 = bx0 + kBlockSize;
             const float by0 = static_cast<float>(cmd.pos.y) * kBlockSize, by1 = by0 + kBlockSize;
@@ -490,7 +491,7 @@ void VoxelWorld::applyCommand(const VoxelCommand& cmd) {
             const bool overlap = cmd.feetX + cmd.halfWidth > bx0 && cmd.feetX - cmd.halfWidth < bx1 &&
                                  cmd.feetY + cmd.height > by0 && cmd.feetY < by1 &&
                                  cmd.feetZ + cmd.halfWidth > bz0 && cmd.feetZ - cmd.halfWidth < bz1;
-            if (overlap) return reject("you are standing there");
+            if (overlap) return reject("player_inside", "you are standing there");
         }
         setBlock(cmd.pos, cmd.block);
         ev.newBlock = cmd.block;

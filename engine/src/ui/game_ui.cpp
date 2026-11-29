@@ -1,5 +1,6 @@
 #include "sage/ui/game_ui.h"
 
+#include "sage/core/localization.h"
 #include "sage/platform/window.h"
 
 #include <RmlUi/Core.h>
@@ -17,6 +18,7 @@
 #endif
 
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <map>
 
@@ -57,6 +59,16 @@ public:
 class SageRmlSystem final : public SystemInterface_SDL {
 public:
     explicit SageRmlSystem(SDL_Window* window) : SystemInterface_SDL(window) {}
+    const Localization* localization = nullptr;
+    // RmlUi passes every text it loads through here: @{key} becomes the translated string.
+    int TranslateString(Rml::String& translated, const Rml::String& input) override {
+        if (!localization || input.find("@{") == Rml::String::npos) {
+            translated = input;
+            return 0;
+        }
+        translated = localization->translateText(input);
+        return 1;
+    }
     bool LogMessage(Rml::Log::Type type, const Rml::String& message) override {
         if (type == Rml::Log::LT_ERROR || type == Rml::Log::LT_ASSERT) {
             std::cerr << "[SAGE][UI] Error: " << message << "\n";
@@ -78,6 +90,9 @@ struct GameUI::Impl : public Rml::EventListener {
     bool ready = false;
     int width = 1280, height = 720;
     float uiScale = 1.0f;
+    int stickZoneX = 0, stickZoneY = 0; // Gamepad stick navigation state
+    const Localization* localization = nullptr;
+    std::uint64_t reloads = 0;          // Lets scripts notice that Lua-set text was lost
 
     struct Doc {
         Rml::ElementDocument* element = nullptr;
@@ -121,6 +136,25 @@ struct GameUI::Impl : public Rml::EventListener {
         if (!context) return;
         const float resolution = std::clamp(static_cast<float>(height) / 1080.0f, 0.5f, 3.0f);
         context->SetDensityIndependentPixelRatio(resolution * uiScale);
+    }
+
+    // Keyboard/gamepad navigation needs a focused element: the `autofocus` one if the
+    // topmost visible document has it, else its first button.
+    // A modal document (settings, new world...) takes focus from the page under it.
+    void ensureFocus() {
+        Rml::ElementDocument* top = nullptr;
+        for (const auto& [id, doc] : docs) {
+            if (doc.visible && doc.element && (!top || doc.modal)) top = doc.element;
+        }
+        if (!top) return;
+        Rml::Element* f = context->GetFocusElement();
+        if (f && f->GetTagName() != "body" && f->IsVisible() && f->GetOwnerDocument() == top) return;
+        Rml::ElementList found;
+        top->QuerySelectorAll(found, "[autofocus]");
+        if (found.empty()) top->GetElementsByTagName(found, "button");
+        for (Rml::Element* e : found) {
+            if (e->IsVisible() && e->Focus(false)) return; // Invisible until the player navigates
+        }
     }
 
     void listen(Rml::ElementDocument* d) {
@@ -184,6 +218,7 @@ bool GameUI::initialize(Window& window, const fs::path& projectRoot) {
         return false;
     }
     m.system = std::make_unique<SageRmlSystem>(m.window);
+    m.system->localization = m.localization;
     Rml::SetSystemInterface(m.system.get());
     Rml::SetRenderInterface(m.renderer.get());
     Rml::Initialise();
@@ -231,6 +266,50 @@ bool GameUI::processEvent(const void* sdlEvent) {
     Impl& m = *m_impl;
     if (!m.ready || !sdlEvent) return false;
     SDL_Event ev = *static_cast<const SDL_Event*>(sdlEvent);
+    // Gamepad menu navigation: the D-pad and left stick move focus like the arrow keys,
+    // A presses the focused button (Enter). Back/pause is handled by the game's script.
+    const auto key = [&](Rml::Input::KeyIdentifier k) {
+        m.ensureFocus();
+        m.context->ProcessKeyDown(k, 0);
+        m.context->ProcessKeyUp(k, 0);
+        return true;
+    };
+    // A (or Enter) presses the focused button: a real click, so menus behave the same with
+    // a mouse, keyboard or gamepad.
+    const auto activateFocused = [&]() {
+        Rml::Element* f = m.context->GetFocusElement();
+        if (!f || f->GetTagName() == "body") return false;
+        f->Click();
+        return true;
+    };
+    if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && (ev.key.key == SDLK_RETURN || ev.key.key == SDLK_KP_ENTER)) {
+        Rml::Element* f = m.context->GetFocusElement();
+        if (f && f->GetTagName() == "button") return activateFocused();
+    }
+    if (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+        switch (ev.gbutton.button) {
+        case SDL_GAMEPAD_BUTTON_DPAD_UP: return key(Rml::Input::KI_UP);
+        case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return key(Rml::Input::KI_DOWN);
+        case SDL_GAMEPAD_BUTTON_DPAD_LEFT: return key(Rml::Input::KI_LEFT);
+        case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: return key(Rml::Input::KI_RIGHT);
+        case SDL_GAMEPAD_BUTTON_SOUTH: return activateFocused();
+        default: return false;
+        }
+    }
+    if (ev.type == SDL_EVENT_GAMEPAD_AXIS_MOTION &&
+        (ev.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX || ev.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY)) {
+        // One step each time the stick crosses 60% (and must come back below 30% first).
+        const float v = static_cast<float>(ev.gaxis.value) / 32767.0f;        int& zone = (ev.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX) ? m.stickZoneX : m.stickZoneY;
+        const int now = v > 0.6f ? 1 : (v < -0.6f ? -1 : (std::abs(v) < 0.3f ? 0 : zone));
+        if (now != zone) {
+            zone = now;
+            if (now != 0) {
+                if (ev.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX) return key(now > 0 ? Rml::Input::KI_RIGHT : Rml::Input::KI_LEFT);
+                return key(now > 0 ? Rml::Input::KI_DOWN : Rml::Input::KI_UP);
+            }
+        }
+        return false;
+    }
     const bool propagate = RmlSDL::InputEventHandler(m.context, m.window, ev);
     return !propagate;
 }
@@ -274,6 +353,12 @@ void GameUI::checkHotReload() {
     bool changed = false;
     for (auto& [id, doc] : m.docs) changed |= Impl::newestStamp(doc.file) != doc.stamp;
     if (!changed) return;
+    reloadDocuments();
+}
+
+void GameUI::reloadDocuments() {
+    Impl& m = *m_impl;
+    if (!m.ready || m.docs.empty()) return;
     // Style sheets are cached by file: clear the caches, then reload every open document so
     // shared .rcss changes apply everywhere.
     Rml::Factory::ClearStyleSheetCache();
@@ -286,8 +371,16 @@ void GameUI::checkHotReload() {
         m.listen(doc.element);
         if (doc.visible) doc.element->Show(doc.modal ? Rml::ModalFlag::Modal : Rml::ModalFlag::None);
     }
+    ++m.reloads;
     std::cout << "[SAGE][UI] Reloaded " << m.docs.size() << " UI document(s)\n";
 }
+
+void GameUI::setLocalization(const Localization* localization) {
+    m_impl->localization = localization;
+    if (m_impl->system) m_impl->system->localization = localization;
+}
+
+std::uint64_t GameUI::reloadCount() const { return m_impl->reloads; }
 
 int GameUI::open(const std::string& path) {
     Impl& m = *m_impl;
@@ -332,6 +425,7 @@ void GameUI::show(int document, bool modal) {
     it->second.visible = true;
     it->second.modal = modal;
     it->second.element->Show(modal ? Rml::ModalFlag::Modal : Rml::ModalFlag::None);
+    m.ensureFocus();
 }
 
 void GameUI::hide(int document) {
@@ -405,6 +499,15 @@ bool GameUI::setValue(int document, const std::string& elementId, const std::str
 bool GameUI::focus(int document, const std::string& elementId) {
     Rml::Element* e = m_impl->element(document, elementId);
     return e && e->Focus();
+}
+
+std::string GameUI::focusedDescription() const {
+    if (!m_impl->ready) return "";
+    Rml::Element* f = m_impl->context->GetFocusElement();
+    if (!f) return "";
+    const std::string what = f->HasAttribute("data-action") ? f->GetAttribute<Rml::String>("data-action", "")
+                           : (!f->GetId().empty() ? f->GetId() : f->GetTagName());
+    return std::to_string(m_impl->idOf(f->GetOwnerDocument())) + ":" + what;
 }
 
 std::vector<GameUIEvent> GameUI::drainEvents() {

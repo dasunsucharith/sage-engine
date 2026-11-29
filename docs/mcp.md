@@ -59,7 +59,7 @@ Add this to the client's MCP configuration, using the full path to your project:
 | `set_visible` / `destroy` | Show, hide or remove an entity. |
 | `get_camera` / `set_camera` | Read or move the game camera. |
 | `screenshot` | Returns the 3D view as an **image the assistant can see** (JPEG, default ≤1024 px wide). `camera_position` + `camera_target` render from any viewpoint **without** moving the game camera. `include_ui: true` also draws the game's menus/HUD. |
-| `send_input` | Simulates the player through the real input path: `click: [x, y]` (window pixels, `button` left/right/middle), `move: [x, y]` or `key: "Escape"`. Pair it with `screenshot` + `include_ui` to test menus. |
+| `send_input` | Simulates the player through the real input path: `click: [x, y]` (window pixels, `button` left/right/middle), `move: [x, y]`, `key: "Escape"`, or a **virtual gamepad**: `pad_button: "A"` (pressed for one frame) and `pad_axis: ["LeftY", -1.0]` (held until changed). Pair it with `screenshot` + `include_ui` to test menus. |
 | `get_logs` | Recent engine log lines (`after` = only newer lines, `errors_only`). |
 | `get_performance` | Live FPS, frame time, CPU sections, GPU passes, draw calls (single-frame snapshot). |
 | `run_lua` | Run sandboxed Lua with the full [Lua API](lua_api.md). Expressions return their value; `print` output is returned; 1 s time limit. Pass `resource` (e.g. `"shardfall"`) to run inside that game script, so its globals are visible: `Player.x`, `Shardfall.thirdPerson = true`. |

@@ -11,7 +11,8 @@
     "assets/audio/survival/amb_birds.mp3",
     "assets/audio/survival/amb_night_crickets.mp3",
     "assets/audio/survival/CREDITS_AND_LICENSES.txt",
-    "assets/fonts"
+    "assets/fonts",
+    "assets/lang"
   ],
   "readme": [
     "Shardfall (working title) - a voxel survival adventure built on the open-source SAGE engine.",
@@ -27,6 +28,14 @@
     "  1-9 / wheel ...... choose a block",
     "  V ................ first / third person      F ... fly (Space up, Ctrl down)",
     "  F3 ............... debug info                Esc . pause menu",
+    "",
+    "GAMEPAD (Xbox / PlayStation / Switch pads)",
+    "  Left stick ....... move        Right stick ... look      A ... jump",
+    "  RT / LT .......... break / place               LB / RB ... choose a block",
+    "  Y ................ fly         B ............. fly down / back in menus",
+    "  R-stick click .... camera      Start ......... pause",
+    "",
+    "LANGUAGE: Settings > Accessibility > Language (English, Español).",
     "",
     "Settings and the log file are kept in %APPDATA%\\SAGE\\shardfall\\ (settings.json, log.txt).",
     "If the game does not start, send log.txt with your report.",

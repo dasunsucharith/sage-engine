@@ -1,0 +1,162 @@
+{
+  "_comment": "Shardfall en español. Las claves que falten se muestran en inglés (en.json). Formato: docs/translations.md.",
+  "_language": "Español",
+  "menu": {
+    "tagline": "SANA UN MUNDO ROTO",
+    "play": "Jugar",
+    "settings": "Ajustes",
+    "credits": "Créditos",
+    "quit": "Salir",
+    "close": "Cerrar",
+    "footer": "Título provisional · Avance del Hito 2 · Motor SAGE",
+    "creditsText": "Shardfall es el juego insignia de código abierto del motor SAGE, creado en público junto a él.",
+    "creditsSmall": "Motor, juego y herramientas: colaboradores de SAGE. Interfaz: RmlUi (MIT), fuente: Lato (SIL OFL). Ambiente: grabaciones de campo de moodist (MIT/CC0). Las texturas de bloques, el héroe de vóxeles y los efectos de sonido los generan los scripts de tools/ (CC0)."
+  },
+  "newWorld": {
+    "title": "Nuevo mundo",
+    "seed": "Semilla del mundo",
+    "seedHint": "Déjala vacía para un mundo al azar. La misma semilla crea siempre el mismo mundo: compártela con tus amigos.",
+    "seedPlaceholder": "Al azar",
+    "random": "Semilla al azar",
+    "create": "Crear mundo",
+    "back": "Volver",
+    "continue": "Seguir en el mundo actual",
+    "savesNote": "Los mundos aún no se guardan: el guardado llega con el Hito 3.",
+    "seedUsed": "Semilla: {1}"
+  },
+  "pause": {
+    "title": "En pausa",
+    "resume": "Continuar",
+    "settings": "Ajustes",
+    "toMenu": "Volver al menú principal",
+    "toDesktop": "Salir al escritorio"
+  },
+  "settings": {
+    "title": "Ajustes",
+    "reset": "Restablecer pestaña",
+    "back": "Volver",
+    "saved": "Los cambios se aplican y guardan al instante.",
+    "pressKey": "Pulsa una tecla...",
+    "pressKeyHelp": "Pulsa una tecla o un botón del ratón (Esc cancela).",
+    "restart": "(reiniciar)",
+    "unlimited": "Sin límite",
+    "primary": "Principal",
+    "secondary": "Secundaria",
+    "gamepad": "Mando",
+    "tab": {
+      "graphics": "Gráficos",
+      "audio": "Sonido",
+      "controls": "Controles",
+      "gameplay": "Juego",
+      "accessibility": "Accesibilidad"
+    }
+  },
+  "loading": {
+    "title": "GENERANDO AETHEL",
+    "preparing": "Preparando el terreno...",
+    "detail": "{1} chunks listos, faltan {2}",
+    "tips": {
+      "1": "Los bloques sueltos se suben solos: no hace falta saltar cada escalón.",
+      "2": "Pulsa V para cambiar entre primera y tercera persona.",
+      "3": "Pulsa F para volar. Espacio sube, Ctrl baja.",
+      "4": "Todos los controles se pueden cambiar en Ajustes > Controles.",
+      "5": "El fragmento de tu pecho es donde duerme Pip. Restaura las Piedras Corazón para despertarlo.",
+      "6": "Escribe una palabra como semilla: la misma palabra crea siempre el mismo mundo."
+    }
+  },
+  "toast": {
+    "welcome": "Bienvenido a Aethel. Clic izquierdo: romper, clic derecho: colocar, V: cámara, F: volar",
+    "flying": "Volando (Espacio sube, Ctrl baja)",
+    "walking": "Caminando",
+    "cantDo": "No se puede: {1}"
+  },
+  "reject": {
+    "not_loaded": "esa parte del mundo no está cargada",
+    "out_of_reach": "fuera de alcance",
+    "no_block": "ahí no hay ningún bloque",
+    "unknown_block": "tipo de bloque desconocido",
+    "occupied": "ese hueco ya está ocupado",
+    "player_inside": "estás ahí de pie"
+  },
+  "binding": {
+    "MouseLeft": "Clic izquierdo",
+    "MouseRight": "Clic derecho",
+    "MouseMiddle": "Clic central",
+    "LeftShift": "Mayús izq.",
+    "RightShift": "Mayús der.",
+    "LeftControl": "Ctrl izq.",
+    "RightControl": "Ctrl der.",
+    "Space": "Espacio",
+    "Up": "Arriba",
+    "Down": "Abajo",
+    "Left": "Izquierda",
+    "Right": "Derecha",
+    "pad": {
+      "LeftStick": "Pulsar stick izq.",
+      "RightStick": "Pulsar stick der.",
+      "LeftStickUp": "Stick izq. arriba",
+      "LeftStickDown": "Stick izq. abajo",
+      "LeftStickLeft": "Stick izq. izquierda",
+      "LeftStickRight": "Stick izq. derecha",
+      "RightStickUp": "Stick der. arriba",
+      "RightStickDown": "Stick der. abajo",
+      "RightStickLeft": "Stick der. izquierda",
+      "RightStickRight": "Stick der. derecha",
+      "DpadUp": "Cruceta arriba",
+      "DpadDown": "Cruceta abajo",
+      "DpadLeft": "Cruceta izquierda",
+      "DpadRight": "Cruceta derecha"
+    }
+  },
+  "action": {
+    "forward": "Avanzar",
+    "back": "Retroceder",
+    "left": "Izquierda",
+    "right": "Derecha",
+    "jump": "Saltar / subir volando",
+    "sprint": "Correr",
+    "descend": "Bajar volando",
+    "break": "Romper bloque",
+    "place": "Colocar bloque",
+    "camera": "Cambiar cámara (1.ª/3.ª persona)",
+    "fly": "Activar vuelo",
+    "debug": "Información de depuración",
+    "hotbar_next": "Bloque siguiente",
+    "hotbar_prev": "Bloque anterior"
+  },
+  "actionCategory": {
+    "Movement": "Movimiento",
+    "Actions": "Acciones"
+  },
+  "setting": {
+    "gameplay.startCamera": { "label": "Cámara inicial", "description": "Cámbiala cuando quieras con V.", "choices": { "first": "Primera persona", "third": "Tercera persona" } },
+    "gameplay.viewBobbing": { "label": "Balanceo de la vista", "description": "La mano se balancea al caminar." },
+    "gameplay.autoStep": { "label": "Subir bloques sueltos automáticamente" },
+    "gameplay.blockLabel": { "label": "Mostrar el nombre del bloque bajo la mira" },
+    "gameplay.timeOfDay": { "label": "Hora del día", "description": "El ciclo de día y noche llega con el modo supervivencia (Hito 4)." }
+  },
+  "block": {
+    "grass": "Hierba",
+    "dirt": "Tierra",
+    "stone": "Piedra",
+    "cobblestone": "Adoquín",
+    "sand": "Arena",
+    "gravel": "Grava",
+    "snow": "Nieve",
+    "oak_log": "Tronco de roble",
+    "oak_planks": "Tablones de roble",
+    "oak_leaves": "Hojas de roble",
+    "birch_log": "Tronco de abedul",
+    "birch_planks": "Tablones de abedul",
+    "stone_bricks": "Ladrillos de piedra",
+    "bricks": "Ladrillos",
+    "basalt": "Basalto",
+    "moss": "Musgo",
+    "copper_ore": "Mena de cobre",
+    "iron_ore": "Mena de hierro",
+    "shard_crystal": "Cristal de fragmento",
+    "glow_lantern": "Farol luminoso",
+    "wool": "Lana",
+    "roof_tiles": "Tejas"
+  }
+}

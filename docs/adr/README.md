@@ -28,3 +28,4 @@ Bug fixes and normal features don't need one. Lessons learned *after* building s
 | [0005](0005-voxel-lighting.md) | Flood-fill voxel light combined with SAGE's real-time PBR lighting | Accepted |
 | [0006](0006-voxel-collision-and-region-saves.md) | Custom voxel collision and compressed region-file saves | Accepted |
 | [0007](0007-settings-and-input-actions.md) | `settings.json` + an input action map for rebindable controls | Accepted |
+| [0008](0008-translation-files.md) | One JSON translation file per language (`lang/<code>.json`), `@{key}` in RML | Accepted |

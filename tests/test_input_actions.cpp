@@ -73,3 +73,46 @@ TEST_CASE("rebinding captures the next press, reports conflicts and persists") {
     CHECK(keyName(Key::Num3) == "3");
     CHECK(InputBinding::parse("mouseright").name() == "MouseRight");
 }
+
+TEST_CASE("gamepad: dead zone, virtual stick buttons and the gamepad slot") {
+    InputState in;
+    in.setGamepadConnected(true);
+    in.setPadAxis(PadAxis::LeftX, 0.1f); // Inside the 0.18 dead zone
+    CHECK(in.padAxis(PadAxis::LeftX) == doctest::Approx(0.0f));
+    in.setPadAxis(PadAxis::LeftX, 1.0f);
+    CHECK(in.padAxis(PadAxis::LeftX) == doctest::Approx(1.0f)); // Full tilt still reaches 1
+    CHECK(in.isPadDown(PadButton::LeftStickRight));
+    in.setPadAxis(PadAxis::LeftX, 0.55f); // 0.45 after the dead zone: on stays on until below 0.35
+    CHECK(in.isPadDown(PadButton::LeftStickRight));
+    in.setPadAxis(PadAxis::LeftX, 0.2f);
+    CHECK_FALSE(in.isPadDown(PadButton::LeftStickRight));
+
+    InputActions a;
+    std::string err;
+    REQUIRE(a.declareFromJson(R"({ "actions": [
+        { "name": "jump", "bindings": ["Space"], "gamepad": "PadA" },
+        { "name": "forward", "bindings": ["W"], "gamepad": "PadLeftStickUp" } ] })", "pad.json", err));
+    CHECK(a.find("jump")->bindings[InputActions::kGamepadSlot].name() == "PadA");
+    in.setPadButton(PadButton::A, true);
+    CHECK(a.wasPressed("jump", in));
+    in.setPadAxis(PadAxis::LeftY, -0.9f); // Stick pushed forward (up = negative Y)
+    CHECK(a.isDown("forward", in));
+
+    // Rebinding the gamepad slot listens to gamepad buttons only.
+    in.endTick();
+    a.startCapture("jump", InputActions::kGamepadSlot);
+    in.setKeyState(Key::G, true);
+    CHECK_FALSE(a.updateCapture(in));
+    in.setPadButton(PadButton::X, true);
+    CHECK(a.updateCapture(in));
+    CHECK(a.find("jump")->bindings[InputActions::kGamepadSlot].name() == "PadX");
+
+    // Saves from before gamepads (two slots) keep the default gamepad binding.
+    InputActions b;
+    REQUIRE(b.declareFromJson(R"({ "actions": [ { "name": "jump", "bindings": ["Space"], "gamepad": "PadA" } ] })", "pad.json", err));
+    b.loadOverrides(nlohmann::json::parse(R"({ "jump": ["F", ""] })"));
+    CHECK(b.find("jump")->bindings[0].name() == "F");
+    CHECK(b.find("jump")->bindings[InputActions::kGamepadSlot].name() == "PadA");
+    CHECK_FALSE(InputActions().declareFromJson(R"({ "actions": [ { "name": "x", "gamepad": "PadZ" } ] })", "bad.json", err));
+    CHECK(err.find("PadZ") != std::string::npos);
+}

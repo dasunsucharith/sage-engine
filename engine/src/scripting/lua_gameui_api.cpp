@@ -14,6 +14,8 @@
 
 #include <sol/sol.hpp>
 
+#include <cstdint>
+
 namespace sage {
 
 void bindGameUiLuaApi(sol::state& state, std::function<GameUI*()> getUi) {
@@ -101,6 +103,17 @@ void bindGameUiLuaApi(sol::state& state, std::function<GameUI*()> getUi) {
             out[i++] = ev;
         }
         return out;
+    });
+    // Debugging/tests: "doc:action" of the focused element (keyboard/gamepad focus), or "".
+    t.set_function("focused", [ui]() -> std::string {
+        GameUI* g = ui();
+        return g ? g->focusedDescription() : std::string();
+    });
+    // Goes up each time documents reload (file saved, or the language changed). Text set
+    // with setText/setRml is gone after a reload, so menus compare this and refill it.
+    t.set_function("reloadCount", [ui]() -> std::int64_t {
+        GameUI* g = ui();
+        return g ? static_cast<std::int64_t>(g->reloadCount()) : 0;
     });
     t.set_function("wantsMouse", [ui]() -> bool {
         GameUI* g = ui();

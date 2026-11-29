@@ -58,7 +58,9 @@ Every click, value change and form submit is queued and read with `gameui.events
 * **Fonts** are every `.ttf`/`.otf` in `assets/fonts/`. The bundled one is Lato (SIL OFL), whose family name is **`LatoLatin`** (`font-family: LatoLatin;`). A wrong name shows up in the log as "No font face defined".
 * **Form controls need styling.** Sliders (`input.range` with `slidertrack`/`sliderbar`), checkboxes and `select` boxes (`selectvalue`/`selectarrow`/`selectbox`) are invisible until styled. `shardfall.rcss` styles them all.
 * **Supported:** flexbox, `border-radius`, `box-shadow`, `linear-gradient` decorators, transitions and animations, `:hover`/`:focus-visible`/`:checked`, scrolling (`overflow-y: auto`), keyboard/gamepad-style navigation (`nav`, `autofocus`). Images (`<img src="...png">`) load PNG/JPG/TGA.
-* **Hot reload:** saving any `.rml` or `.rcss` file reloads every open document within half a second, and their visibility is kept.
+* **Hot reload:** saving any `.rml` or `.rcss` file reloads every open document within half a second, and their visibility is kept. Text your script inserted (`setText`/`setRml`) is gone after a reload: check `gameui.reloadCount()` each tick and fill it in again.
+* **Translations:** write `@{menu.play}` instead of `Play` and the text comes from `lang/<language>.json`. Changing the language reloads the documents. See [Translations](translations.md).
+* **Keyboard and gamepad:** arrow keys, the D-pad and the left stick move focus between buttons; Enter or A presses the focused one. Opening a modal document (`gameui.show(doc, true)`) moves focus into it, onto its `autofocus` element. The focus outline only appears once the player navigates, so mouse players never see it.
 * Mistakes are logged with the file name, as `[SAGE][UI] Warning: ...`.
 
 ## 3. Lua API (`gameui.*`)
@@ -77,6 +79,8 @@ Every click, value change and form submit is queued and read with `gameui.events
 | `gameui.getValue(doc, id)` / `gameui.setValue(doc, id, value)` | Form control values (sliders, text, checkboxes `"true"/"false"`, selects) |
 | `gameui.focus(doc, id)` | Moves keyboard focus |
 | `gameui.wantsMouse()` | `true` while the mouse is over an interactive element. Mouse functions such as `input.isMouseDown` return `false` then, so a click on a menu never breaks a block behind it |
+| `gameui.reloadCount()` | Goes up each time documents reload (file saved, language changed) |
+| `gameui.focused()` | `"doc:action"` of the focused element, for tests |
 
 Event values: sliders report their number as text (`"0.75"`), checkboxes `"true"`/`"false"`, and selects the chosen option's `value`. For a click, `value` is the element's `data-value` attribute, if it has one.
 
@@ -84,7 +88,16 @@ Event values: sliders report their number as text (`"0.75"`), checkboxes `"true"
 
 Shardfall's settings screen has no hand-written rows. `frontend.lua` asks the engine for every setting (`settings.list("graphics")`) and every action (`input.actions()`), builds the RML for them and inserts it with `gameui.setRml`. New engine or game settings therefore appear automatically, with the right control: checkbox, slider with live value and unit, or dropdown. See [Settings and Input](settings_and_input.md).
 
-## 5. Testing menus with an AI assistant
+## 5. A HUD
+
+Shardfall's in-game HUD (`ui/hud.rml` + `hud.lua`) is an RmlUi document too: crosshair, the name of the block you look at, a hotbar with block icons, messages and the F3 debug panel. Two things make a HUD different from a menu:
+
+* `body { pointer-events: none; }` so it never takes the mouse from the game;
+* the script only touches the page when something changed (a different target block, a new hotbar slot), so it costs almost nothing per tick.
+
+The block icons are small isometric renders made by `python tools/generate_block_icons.py` from the block textures (`assets/textures/blocks/icons/*.png`). Run it again after changing a texture.
+
+## 6. Testing menus with an AI assistant
 
 The [MCP bridge](mcp.md) can see and use menus:
 
@@ -92,8 +105,10 @@ The [MCP bridge](mcp.md) can see and use menus:
 * `send_input` clicks at window pixel coordinates or presses keys through the real input path, exactly as a player would.
 * `run_lua` with `resource: "my_game"` reads the game's state to check the result.
 
-Shardfall's menus were verified this way with 14 end-to-end checks: open settings, toggle an option, rebind a key, cancel with Escape, play, pause and resume.
+* `send_input` with `pad_button` / `pad_axis` drives a virtual gamepad, so gamepad-only navigation is tested the same way.
 
-## 6. Performance
+Shardfall's menus are verified this way: 16 mouse/keyboard checks (open settings, toggle an option, rebind a key, cancel with Escape, new world, play, pause and resume), 10 gamepad-only checks (navigate, create a world, walk, look, hotbar, fly, pause, resume) and 18 translation checks (switch to Spanish and back, translated labels, a seeded world).
+
+## 7. Performance
 
 RmlUi only re-lays out what changed and draws in a few batched calls. Shardfall's main menu costs about **0.2 ms CPU per frame** (`gameUi` in the CPU profiler; target < 0.5 ms). With no document visible, the UI costs nothing.
