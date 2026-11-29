@@ -322,12 +322,15 @@ TOOLS = [
         "name": "send_input",
         "description": "Simulate player input through the game's real input path: click at window pixel "
                        "coordinates (e.g. menu buttons seen in a screenshot with include_ui), move the mouse, or "
-                       "press a key (SDL key names: Escape, W, Space, F3...). Take a screenshot afterwards.",
+                       "press a key (SDL key names: Escape, W, Space, F3...), or use a virtual gamepad "
+                       "(pad_button, pad_axis). Take a screenshot afterwards.",
         "inputSchema": {"type": "object", "properties": {
             "click": vec3_schema("[x, y] window pixels") | {"minItems": 2, "maxItems": 2},
             "button": {"type": "string", "enum": ["left", "right", "middle"]},
             "move": vec3_schema("[x, y] window pixels") | {"minItems": 2, "maxItems": 2},
             "key": {"type": "string"},
+            "pad_button": {"type": "string", "description": "Virtual gamepad button press: A, B, X, Y, Start, Back, DpadUp..."},
+            "pad_axis": {"type": "array", "description": "[axis, value]: LeftX/LeftY/RightX/RightY (-1..1), LeftTrigger/RightTrigger (0..1). Stays until changed."},
         }},
         "run": passthrough("input"),
     },

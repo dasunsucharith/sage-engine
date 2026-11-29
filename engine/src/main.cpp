@@ -144,6 +144,7 @@ int main(int argc, char* argv[]) {
             if (w >= 320 && h >= 200 && w <= 7680 && h <= 4320) {
                 config.windowWidth = w;
                 config.windowHeight = h;
+                config.resolutionFromCommandLine = true;
             } else {
                 std::cerr << "[SAGE] --resolution expects WIDTHxHEIGHT, e.g. 1920x1080 (ignored)\n";
             }

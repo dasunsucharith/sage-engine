@@ -272,6 +272,17 @@ std::string Engine::handleRemoteRequest(const std::string& line) {
                 m_window.injectMouseClick(params["click"][0].get<float>(), params["click"][1].get<float>(), button);
             } else if (params.contains("move") && params["move"].is_array() && params["move"].size() == 2) {
                 m_window.injectMouseMove(params["move"][0].get<float>(), params["move"][1].get<float>());
+            } else if (params.contains("pad_button") && params["pad_button"].is_string()) {
+                const PadButton b = padButtonFromName(params["pad_button"].get<std::string>());
+                if (b == PadButton::Count || !m_window.virtualPadPress(b)) {
+                    throw RemoteError("unknown or non-digital gamepad button (A, B, X, Y, Start, Back, DpadUp... "
+                                      "use pad_axis for sticks/triggers)");
+                }
+            } else if (params.contains("pad_axis") && params["pad_axis"].is_array() && params["pad_axis"].size() == 2) {
+                const PadAxis a = padAxisFromName(params["pad_axis"][0].get<std::string>());
+                if (a == PadAxis::Count || !m_window.virtualPadAxis(a, params["pad_axis"][1].get<float>())) {
+                    throw RemoteError("pad_axis needs [\"LeftX|LeftY|RightX|RightY|LeftTrigger|RightTrigger\", value]");
+                }
             } else if (params.contains("key") && params["key"].is_string()) {
                 if (!m_window.injectKey(params["key"].get<std::string>())) {
                     throw RemoteError("unknown key name (use SDL names such as Escape, W, Space, F3)");

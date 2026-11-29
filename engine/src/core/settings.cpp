@@ -41,7 +41,7 @@ bool parseType(const std::string& s, SettingDef::Type& out) {
 // ---------------------------------------------------------------------------------------
 
 void Settings::declare(SettingDef def) {
-    if (def.order == 0) def.order = ++m_nextOrder;
+    if (def.order == 0) def.order = (++m_nextOrder) * 10; // Gaps let later settings slot in between
     std::string error;
     json normalized;
     if (!validate(def, def.defaultValue, normalized, error)) {
@@ -54,19 +54,25 @@ void Settings::declare(SettingDef def) {
     const std::string key = def.key;
     m_defs[key] = std::move(def);
     // A value loaded before the setting was declared (games declare after the file loads).
+    // A value that doesn't fit is KEPT aside (and still saved): the setting may be declared
+    // again with more choices, e.g. a language that a game adds after the engine declared
+    // accessibility.language.
     if (m_unknown.contains(key)) {
-        json v = m_unknown[key];
-        m_unknown.erase(key);
         json ok;
-        if (validate(m_defs[key], v, ok, error)) {
+        if (validate(m_defs[key], m_unknown[key], ok, error)) {
             m_values[key] = ok;
+            m_unknown.erase(key);
         } else {
             std::cerr << "[SAGE][Settings] settings.json: '" << key << "' " << error << "; using the default\n";
         }
     } else if (auto it = m_values.find(key); it != m_values.end()) {
         json ok;
-        if (!validate(m_defs[key], it->second, ok, error)) m_values.erase(it);
-        else it->second = ok;
+        if (!validate(m_defs[key], it->second, ok, error)) {
+            m_unknown[key] = it->second;
+            m_values.erase(it);
+        } else {
+            it->second = ok;
+        }
     }
 }
 
@@ -246,6 +252,7 @@ bool Settings::set(const std::string& key, const json& v, std::string* error) {
     }
     const json before = value(key);
     m_overrides.erase(key);
+    m_unknown.erase(key); // A value kept aside by declare() is replaced by the player's choice
     if (ok == it->second.defaultValue) m_values.erase(key);
     else m_values[key] = ok;
     if (before != ok) notify(key);
@@ -255,6 +262,7 @@ bool Settings::set(const std::string& key, const json& v, std::string* error) {
 void Settings::resetToDefault(const std::string& key) {
     if (!m_defs.count(key)) return;
     const json before = value(key);
+    m_unknown.erase(key);
     m_values.erase(key);
     m_overrides.erase(key);
     if (before != value(key)) notify(key);
@@ -446,6 +454,8 @@ void declareEngineSettings(Settings& s) {
     add("controls.mouseSensitivity", T::Float, 1.0, "Mouse sensitivity", 0.1, 3, 0.05);
     add("controls.invertY", T::Bool, false, "Invert mouse Y");
     add("controls.toggleSprint", T::Bool, false, "Toggle sprint", 0, 0, 0, {}, "", "Press once instead of holding.");
+    add("controls.gamepadLookSpeed", T::Float, 1.0, "Gamepad look speed", 0.2, 3, 0.05);
+    add("controls.stickDeadzone", T::Float, 0.18, "Stick dead zone", 0.05, 0.4, 0.01, {}, "", "Ignore small stick movements (worn sticks drift).");
     // Accessibility
     add("accessibility.uiScale", T::Float, 1.0, "Interface scale", 0.75, 2.0, 0.05);
     add("accessibility.reduceMotion", T::Bool, false, "Reduce camera motion", 0, 0, 0, {}, "", "Less head bob and shake.");

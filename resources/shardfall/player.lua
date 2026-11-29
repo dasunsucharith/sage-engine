@@ -52,13 +52,22 @@ function Player.spawnAt(x, z)
     Player.vy = 0.0
 end
 
-function Player.look()
-    if not input.isMouseLocked() then return end
-    local dx, dy = input.getMouseDelta()
-    local sens = Player.mouseSensitivity * (settings.get("controls.mouseSensitivity") or 1.0)
-    if settings.get("controls.invertY") then dy = -dy end
-    Player.yaw = Player.yaw - dx * sens
-    Player.pitch = clamp(Player.pitch - dy * sens, -89.0, 89.0)
+function Player.look(dt)
+    local invert = settings.get("controls.invertY") and -1 or 1
+    if input.isMouseLocked() then
+        local dx, dy = input.getMouseDelta()
+        local sens = Player.mouseSensitivity * (settings.get("controls.mouseSensitivity") or 1.0)
+        Player.yaw = Player.yaw - dx * sens
+        Player.pitch = clamp(Player.pitch - dy * invert * sens, -89.0, 89.0)
+    end
+    -- Gamepad right stick: degrees per second, faster near full tilt for quick turns.
+    local rx, ry = input.getGamepadAxis("RightX"), input.getGamepadAxis("RightY")
+    if rx ~= 0 or ry ~= 0 then
+        local speed = 200.0 * (settings.get("controls.gamepadLookSpeed") or 1.0)
+        local curve = function(v) return v * math.abs(v) ^ 0.6 end
+        Player.yaw = Player.yaw - curve(rx) * speed * dt
+        Player.pitch = clamp(Player.pitch - curve(ry) * invert * speed * 0.7 * dt, -89.0, 89.0)
+    end
 end
 
 -- Sprint is either held, or (setting "Toggle sprint") switched on and off with each press.
@@ -83,6 +92,14 @@ function Player.update(dt)
     if input.isActionDown("left") then mx, mz = mx - rx, mz - rz end
     local len = math.sqrt(mx * mx + mz * mz)
     if len > 0.001 then mx, mz = mx / len, mz / len end
+    -- Gamepad left stick: analog, so a light push walks slowly.
+    local lx, ly = input.getGamepadAxis("LeftX"), input.getGamepadAxis("LeftY")
+    if lx ~= 0 or ly ~= 0 then
+        mx, mz = fx * -ly + rx * lx, fz * -ly + rz * lx
+        len = math.min(1.0, math.sqrt(lx * lx + ly * ly))
+        local n = math.sqrt(mx * mx + mz * mz)
+        if n > 0.001 then mx, mz = mx / n * len, mz / n * len end
+    end
 
     local sprint = sprinting()
     if len < 0.001 then sprintToggled = false end -- Stopping ends a toggled sprint

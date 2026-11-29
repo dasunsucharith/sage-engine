@@ -1,7 +1,9 @@
 #include "sage/scripting/lua_engine.h"
 
 #include "scripting/lua_voxel_api.h"
+#include "sage/core/localization.h"
 #include "scripting/lua_gameui_api.h"
+#include "scripting/lua_i18n_api.h"
 
 #include "sage/core/settings.h"
 #include "sage/platform/input_actions.h"
@@ -124,6 +126,12 @@ struct LuaEngine::Impl {
     Settings* settings = nullptr;
     InputActions* actions = nullptr;
     GameUI* gameUi = nullptr;
+    Localization* localization = nullptr;
+    fs::path engineLangFolder;
+    // Translated text for `key`, else `fallback` (the untranslated label from JSON/C++).
+    std::string tr(const std::string& key, const std::string& fallback) const {
+        return localization ? localization->translate(key, fallback) : fallback;
+    }
     LuaHostCallbacks callbacks;
 
     std::unique_ptr<sol::state> lua;
@@ -220,6 +228,23 @@ struct LuaEngine::Impl {
             return callbacks.isMouseLocked ? callbacks.isMouseLocked() : false;
         });
 
+        // --- Gamepad (the first connected one; docs/settings_and_input.md) ---
+        inputTbl.set_function("isGamepadConnected", [this]() -> bool { return input && input->gamepadConnected(); });
+        // "LeftX", "LeftY", "RightX", "RightY" (-1..1, dead zone applied; Y is down-positive)
+        // or "LeftTrigger", "RightTrigger" (0..1).
+        inputTbl.set_function("getGamepadAxis", [this](const std::string& name) -> float {
+            const PadAxis a = padAxisFromName(name);
+            return (input && a != PadAxis::Count) ? input->padAxis(a) : 0.0f;
+        });
+        inputTbl.set_function("isGamepadDown", [this](const std::string& name) -> bool {
+            const PadButton b = padButtonFromName(name);
+            return input && b != PadButton::Count && input->isPadDown(b);
+        });
+        inputTbl.set_function("wasGamepadPressed", [this](const std::string& name) -> bool {
+            const PadButton b = padButtonFromName(name);
+            return input && b != PadButton::Count && input->wasPadPressedThisTick(b);
+        });
+
         // --- Input actions (rebindable controls; docs/settings_and_input.md) ---
         inputTbl.set_function("isActionDown", [this](const std::string& name) -> bool {
             if (!actions || !input || (callbacks.isUiCapturingKeyboard && callbacks.isUiCapturingKeyboard())) return false;
@@ -240,8 +265,9 @@ struct LuaEngine::Impl {
             for (const InputActions::Action& a : actions->actions()) {
                 sol::table t = lua.create_table();
                 t["name"] = a.name;
-                t["label"] = a.label;
-                t["category"] = a.category;
+                t["label"] = tr("action." + a.name, a.label);
+                t["category"] = tr("actionCategory." + a.category, a.category);
+                t["categoryId"] = a.category; // Untranslated, for grouping
                 sol::table b = lua.create_table();
                 sol::table d = lua.create_table();
                 for (int s = 0; s < InputActions::kSlots; ++s) {
@@ -336,17 +362,29 @@ struct LuaEngine::Impl {
                 static const char* kTypes[] = {"bool", "int", "float", "choice", "string"};
                 t["key"] = d->key;
                 t["type"] = kTypes[static_cast<int>(d->type)];
-                t["label"] = d->label;
-                t["description"] = d->description;
-                t["unit"] = d->unit;
+                // Labels come translated when the language files have them (docs/translations.md):
+                // setting.<key>.label / .description, setting.<key>.choices.<c> or choice.<c>, unit.<u>.
+                const std::string base = "setting." + d->key;
+                t["label"] = tr(base + ".label", d->label);
+                t["description"] = d->description.empty() ? d->description : tr(base + ".description", d->description);
+                t["unit"] = d->unit.empty() ? d->unit : tr("unit." + d->unit, d->unit);
                 t["min"] = d->minValue;
                 t["max"] = d->maxValue;
                 t["step"] = d->step;
                 t["requiresRestart"] = d->requiresRestart;
                 t["overridden"] = settings->isOverridden(d->key);
                 sol::table choices = lua.create_table();
-                for (std::size_t c = 0; c < d->choices.size(); ++c) choices[c + 1] = d->choices[c];
+                sol::table choiceLabels = lua.create_table();
+                for (std::size_t c = 0; c < d->choices.size(); ++c) {
+                    const std::string& id = d->choices[c];
+                    choices[c + 1] = id;
+                    std::string label = id;
+                    if (d->key == "accessibility.language" && localization) label = localization->languageName(id);
+                    else label = tr(base + ".choices." + id, tr("choice." + id, id));
+                    choiceLabels[c + 1] = label;
+                }
                 t["choices"] = choices;
+                t["choiceLabels"] = choiceLabels; // Same order as choices, ready to show
                 t["value"] = toLua(lua, settings->value(d->key));
                 t["default"] = toLua(lua, d->defaultValue);
                 out[i++] = t;
@@ -356,6 +394,8 @@ struct LuaEngine::Impl {
 
         // --- gameui.* namespace (scripting/lua_gameui_api.cpp) ---
         bindGameUiLuaApi(state, [this]() { return gameUi; });
+        // --- i18n.* namespace (scripting/lua_i18n_api.cpp) ---
+        bindI18nLuaApi(state, [this]() -> const Localization* { return localization; });
 
         // --- voxel.* namespace (scripting/lua_voxel_api.cpp) ---
         bindVoxelLuaApi(state, [this]() { return world; });
@@ -1179,6 +1219,19 @@ struct LuaEngine::Impl {
         if (settings && readText("settings", text, file) && !settings->declareFromJson(text, file.string(), error)) {
             std::cerr << "[SAGE][Settings] " << error << "\n";
         }
+        if (localization && manifest.contains("lang")) {
+            if (!manifest["lang"].is_string()) {
+                std::cerr << "[SAGE][Lua] " << manifestPath.string() << ": \"lang\" must be a folder name\n";
+            } else {
+                const fs::path folder = resourceDir / manifest["lang"].get<std::string>();
+                if (!fs::is_directory(folder)) {
+                    std::cerr << "[SAGE][Lua] " << manifestPath.string() << ": lang folder not found: " << folder.string() << "\n";
+                } else if (localization->addFolder(folder) > 0 && settings) {
+                    declareLanguageSetting(*settings, *localization); // The game may add languages
+                    localization->setLanguage(settings->getString("accessibility.language", "en"));
+                }
+            }
+        }
         if (actions && readText("input", text, file)) {
             if (actions->declareFromJson(text, file.string(), error)) {
                 if (settings) actions->loadOverrides(settings->section("bindings")); // Player's rebinds
@@ -1350,6 +1403,11 @@ bool LuaEngine::initialize(
 
 void LuaEngine::setGameUI(GameUI* ui) { m_impl->gameUi = ui; }
 
+void LuaEngine::setLocalization(Localization* localization, const fs::path& engineLangFolder) {
+    m_impl->localization = localization;
+    m_impl->engineLangFolder = engineLangFolder;
+}
+
 void LuaEngine::setSettings(Settings* settings, InputActions* actions) {
     m_impl->settings = settings;
     m_impl->actions = actions;
@@ -1374,6 +1432,16 @@ bool LuaEngine::reloadAll() {
 
     if (m_impl->callbacks.beforeResourcesStart) {
         m_impl->callbacks.beforeResourcesStart();
+    }
+    if (m_impl->localization) {
+        // Start from the engine's strings; resources add theirs as they load (so an edited
+        // or deleted translation file takes effect on reload).
+        m_impl->localization->clear();
+        m_impl->localization->addFolder(m_impl->engineLangFolder);
+        if (m_impl->settings) {
+            declareLanguageSetting(*m_impl->settings, *m_impl->localization);
+            m_impl->localization->setLanguage(m_impl->settings->getString("accessibility.language", "en"));
+        }
     }
 
     m_impl->lua = std::make_unique<sol::state>();

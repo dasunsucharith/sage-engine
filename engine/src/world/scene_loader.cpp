@@ -540,12 +540,56 @@ void loadVoxelBlock(const nlohmann::json& v, const std::filesystem::path& sceneP
     const std::size_t textureCount = registry->textureNames().size();
     world.setVoxelWorld(std::make_unique<VoxelWorld>(std::move(registry), std::move(generator), cfg, world.jobSystem()),
                         configKey);
+    world.setVoxelSource(scenePath, v.dump());
     std::cout << "[SAGE][Voxel] Voxel world ready: " << blockCount << " block types, " << textureCount
               << " textures, view distance " << cfg.viewDistance << " chunks (" << cfg.viewDistance * 16 << " m), generator '"
               << type << "'\n";
 }
 
 } // namespace
+
+bool SceneLoader::newVoxelWorld(World& world, std::uint32_t seed, std::string& error) {
+    if (!world.voxels() || world.voxelSourceJson().empty()) {
+        error = "this scene has no voxel world";
+        return false;
+    }
+    nlohmann::json v = nlohmann::json::parse(world.voxelSourceJson(), nullptr, false);
+    if (!v.is_object()) {
+        error = "voxel settings could not be read back";
+        return false;
+    }
+    if (!v.contains("generator") || !v["generator"].is_object()) v["generator"] = nlohmann::json::object();
+    v["generator"]["seed"] = seed;
+    const std::filesystem::path scenePath = world.voxelScenePath();
+    world.setVoxelWorld(nullptr, {}); // Drop the old world (and its pending jobs) first
+    loadVoxelBlock(v, scenePath, world);
+    if (!world.voxels()) {
+        error = "rebuilding the voxel world failed (see the log)";
+        return false;
+    }
+    std::cout << "[SAGE][Voxel] New world with seed " << seed << "\n";
+    return true;
+}
+
+std::uint32_t SceneLoader::seedFromText(const std::string& text) {
+    if (text.empty()) return 0;
+    if (std::all_of(text.begin(), text.end(), [](char c) { return c >= '0' && c <= '9'; }) && text.size() <= 19) {
+        return static_cast<std::uint32_t>(std::stoull(text) & 0xffffffffull);
+    }
+    std::uint32_t h = 2166136261u; // FNV-1a
+    for (unsigned char c : text) {
+        h ^= c;
+        h *= 16777619u;
+    }
+    return h;
+}
+
+std::uint32_t SceneLoader::voxelSeed(const World& world) {
+    const nlohmann::json v = nlohmann::json::parse(world.voxelSourceJson(), nullptr, false);
+    if (!v.is_object() || !v.contains("generator") || !v["generator"].is_object()) return 0;
+    const auto& seed = v["generator"]["seed"];
+    return seed.is_number_integer() ? static_cast<std::uint32_t>(seed.get<std::int64_t>()) : 0;
+}
 
 bool SceneLoader::loadFromFile(const std::filesystem::path& scenePath, World& world, PhysicsWorld* physics) {
     if (!std::filesystem::exists(scenePath)) {

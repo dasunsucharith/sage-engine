@@ -10,11 +10,12 @@
 </head>
 <body>
     <div id="box" class="panel">
-        <h2>Paused</h2>
-        <button data-action="resume" autofocus>Resume</button>
-        <button data-action="settings">Settings</button>
-        <button data-action="quit_to_menu">Quit to main menu</button>
-        <button data-action="quit">Quit to desktop</button>
+        <h2>@{pause.title}</h2>
+        <button data-action="resume" autofocus>@{pause.resume}</button>
+        <button data-action="settings">@{pause.settings}</button>
+        <button data-action="quit_to_menu">@{pause.toMenu}</button>
+        <button data-action="quit">@{pause.toDesktop}</button>
+        <div id="seedinfo" class="muted"></div>
     </div>
 </body>
 </rml>

@@ -21,6 +21,9 @@ local BREAK_INTERVAL = 0.22  -- Seconds between broken blocks while holding the 
 local PLAYER_MODEL = "assets/models/shardfall/voxel_hero.glb"
 local ARM_MODEL = "assets/models/shardfall/voxel_hero_arm.glb"
 local TIME_OF_DAY = 9.5
+-- A good place to start: dry land below the snow line (metres; see the generator in
+-- scenes/shardfall.json: waterLevel 4, snowHeight 36).
+local SPAWN_MIN_HEIGHT, SPAWN_MAX_HEIGHT = 5.5, 28.0
 
 local game = {
     ready = false,           -- The area around the spawn point has loaded
@@ -47,6 +50,34 @@ local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 
 local function say(text)
     game.toast, game.toastTime = text, 2.5
+end
+
+-- Called by the New World screen after voxel.newWorld(): the spawn point must be found
+-- again and the session counters start over.
+-- Searches outward from the origin (rings every 8 m, up to 320 m) for the first column
+-- whose ground is between SPAWN_MIN_HEIGHT and SPAWN_MAX_HEIGHT. voxel.surfaceY asks the
+-- generator, so this works before any chunk has loaded.
+local function findSpawn()
+    for radius = 0, 320, 8 do
+        local samples = radius == 0 and 1 or math.max(8, math.floor(radius / 4))
+        for i = 0, samples - 1 do
+            local a = (i / samples) * math.pi * 2.0
+            local x, z = math.cos(a) * radius + 0.25, math.sin(a) * radius + 0.25
+            local h = voxel.surfaceY(x, z)
+            if h >= SPAWN_MIN_HEIGHT and h <= SPAWN_MAX_HEIGHT then return x, z end
+        end
+    end
+    return 0.25, 0.25
+end
+
+function game.resetForNewWorld()
+    game.spawnX, game.spawnZ = findSpawn()
+    Frontend.focusX, Frontend.focusZ = game.spawnX, game.spawnZ -- Stream the land around it
+    game.ready = false
+    game.target = nil
+    game.toast, game.toastTime = nil, 0.0
+    game.blocksPlaced, game.blocksBroken = 0, 0
+    Player.flying = false
 end
 
 -- Settings that need work when they change (fog follows the render distance, etc.).
@@ -104,6 +135,7 @@ function onStart()
     end
     game.thirdPerson = settings.get("gameplay.startCamera") == "third"
     applyLiveSettings()
+    Hud.init(HOTBAR)
     Frontend.init() -- Main menu over a slow flight across the world
     camera.cut()
 end
@@ -218,7 +250,7 @@ local function handleBlocks(dt)
                 Sounds.block("place", e.new, cx, cy, cz, 0.9)
             end
         elseif e.reason then
-            say("Can't do that: " .. e.reason)
+            say(i18n.t("toast.cantDo", i18n.get("reject." .. (e.reasonCode or ""), e.reason)))
             Sounds.ui("ui_click", 0.5, 0.7)
         end
     end
@@ -230,8 +262,8 @@ local function handleHotbar()
         if input.wasKeyPressed(tostring(i)) then game.selected = i end
     end
     local wheel = input.getMouseWheel()
-    if wheel > 0 then game.selected = (game.selected - 2) % #HOTBAR + 1 end
-    if wheel < 0 then game.selected = game.selected % #HOTBAR + 1 end
+    if wheel > 0 or input.wasActionPressed("hotbar_prev") then game.selected = (game.selected - 2) % #HOTBAR + 1 end
+    if wheel < 0 or input.wasActionPressed("hotbar_next") then game.selected = game.selected % #HOTBAR + 1 end
     if game.selected ~= before then Sounds.ui("ui_select", 0.6, 0.9 + game.selected * 0.03) end
 end
 
@@ -254,6 +286,41 @@ local function movementSounds()
     if Player.onGround then Sounds.footsteps(Player.movedThisTick, Player.sprinting) end
 end
 
+local debugTimer, debugLines = 0.0, nil
+local function debugInfo(dt)
+    if not game.showDebug then return nil end
+    debugTimer = debugTimer - dt
+    if debugTimer > 0 and debugLines then return debugLines end
+    debugTimer = 0.25 -- Four refreshes a second are plenty for numbers
+    local s = voxel.stats()
+    local bx, by, bz = voxel.worldToBlock(Player.x, Player.y, Player.z)
+    debugLines = {
+        string.format("Feet %.2f %.2f %.2f m  (block %d %d %d)", Player.x, Player.y, Player.z, bx, by, bz),
+        string.format("Chunks %d loaded, %d drawn, %d quads", s.loadedChunks, s.meshedChunks, s.quads),
+        string.format("Workers: %d jobs, gen %.2f ms, mesh %.2f ms per chunk", s.pendingJobs, s.avgGenerateMs, s.avgMeshMs),
+        string.format("Block memory %.1f MB, view %d chunks", s.memoryMB, s.viewDistance),
+        string.format("Placed %d, broken %d, %s, %s", game.blocksPlaced, game.blocksBroken,
+            Player.flying and "flying" or (Player.onGround and "on ground" or "in air"),
+            game.thirdPerson and "3rd person" or "1st person"),
+    }
+    return debugLines
+end
+
+local function updateHud(dt)
+    local inGame = Frontend.state == "playing" or Frontend.state == "paused"
+    Hud.show(inGame)
+    if not inGame then return end
+    Hud.update({
+        hotbar = HOTBAR,
+        selected = game.selected,
+        target = (Frontend.state == "playing") and game.target or nil,
+        showLabel = settings.get("gameplay.blockLabel"),
+        toast = game.toast,
+        toastTime = game.toastTime,
+        debugLines = debugInfo(dt),
+    })
+end
+
 local function hideCharacter()
     if game.modelLoaded then world.setVisible("player", false) end
     if game.armLoaded then world.setVisible("fp_arm", false) end
@@ -264,6 +331,7 @@ function onTick(dt)
     game.toastTime = math.max(0.0, game.toastTime - dt)
     applyLiveSettings()
     Frontend.update(dt)
+    updateHud(dt)
     local state = Frontend.state
 
     if state == "menu" then
@@ -273,16 +341,17 @@ function onTick(dt)
     end
     if state == "loading" then
         -- Chunks stream in on worker threads; spawn once the ground under us exists.
-        local ready = voxel.isAreaReady(0, voxel.surfaceY(0, 0), 0)
+        local sx, sz = game.spawnX or 0.25, game.spawnZ or 0.25
+        local ready = voxel.isAreaReady(sx, voxel.surfaceY(sx, sz), sz)
         Frontend.updateLoading(dt, ready)
         if ready and not game.ready then
-            Player.spawnAt(0.25, 0.25)
+            Player.spawnAt(sx, sz)
             game.ready = true
         end
         if game.ready and Frontend.loadingTime > 0.8 then
             Frontend.setState("playing")
             camera.cut()
-            say("Welcome to Aethel. Left click: break, right click: place, V: camera, F: fly")
+            say(i18n.t("toast.welcome"))
         else
             Frontend.menuCamera(dt)
         end
@@ -299,11 +368,11 @@ function onTick(dt)
     end
     if input.wasActionPressed("fly") then
         Player.flying = not Player.flying
-        say(Player.flying and "Flying (Space up, Ctrl down)" or "Walking")
+        say(Player.flying and i18n.t("toast.flying") or i18n.t("toast.walking"))
         Sounds.ui("toggle", 0.7, Player.flying and 1.25 or 0.85)
     end
     handleHotbar()
-    Player.look()
+    Player.look(dt)
     Player.update(dt)
     movementSounds()
     handleBlocks(dt)
@@ -313,7 +382,7 @@ function onTick(dt)
 end
 
 -- ---------------------------------------------------------------------------------------
--- HUD (Dear ImGui overlay for now; it moves to RmlUi later in Milestone 2)
+-- Fallback HUD (Dear ImGui), used only if RmlUi isn't available. The real HUD is hud.lua.
 -- ---------------------------------------------------------------------------------------
 local function drawHotbar(w, h)
     local slot, gap = 52, 6
@@ -337,6 +406,7 @@ end
 
 function onRenderUI()
     if not voxel.isEnabled() then return end
+    if Hud.doc then return end -- RmlUi HUD in use
     if Frontend.state ~= "playing" and Frontend.state ~= "paused" then return end
     local w, h = ui.getViewportSize()
     if ui.beginOverlay("shardfall_hud") then

@@ -1,0 +1,52 @@
+{
+  "_comment": "SAGE engine strings in Spanish. Missing keys fall back to en.json. Format: docs/translations.md.",
+  "_language": "Español",
+  "setting": {
+    "graphics.preset": { "label": "Calidad predefinida", "description": "Ajusta muchas opciones a la vez. Cambiar cualquiera pasa a Personalizada." },
+    "graphics.displayMode": { "label": "Modo de pantalla" },
+    "graphics.resolution": { "label": "Resolución", "description": "Tamaño de la ventana, y el modo de pantalla en pantalla completa. Sin bordes usa el tamaño del escritorio." },
+    "graphics.vsync": { "label": "Sincronización vertical", "description": "Se sincroniza con la frecuencia del monitor (sin cortes)." },
+    "graphics.fpsLimit": { "label": "Límite de fotogramas", "description": "0 = sin límite" },
+    "graphics.fov": { "label": "Campo de visión" },
+    "graphics.renderDistance": { "label": "Distancia de dibujado", "description": "Cada chunk mide 16 m." },
+    "graphics.shadows": { "label": "Sombras" },
+    "graphics.ssao": { "label": "Oclusión ambiental (SSAO)" },
+    "graphics.ssr": { "label": "Reflejos (SSR)" },
+    "graphics.bloom": { "label": "Resplandor" },
+    "graphics.godRays": { "label": "Rayos de luz" },
+    "graphics.fxaa": { "label": "Antialiasing (FXAA)" },
+    "graphics.cloudShadows": { "label": "Sombras de nubes" },
+    "graphics.bevelStrength": { "label": "Bisel de los bloques", "description": "Lo redondeados que se ven los bordes." },
+    "graphics.normalMaps": { "label": "Detalle de superficie", "description": "Intensidad de los mapas de normales." },
+    "graphics.brightness": { "label": "Brillo" },
+    "audio.master": { "label": "Volumen general" },
+    "audio.effects": { "label": "Efectos" },
+    "audio.ambience": { "label": "Ambiente" },
+    "audio.music": { "label": "Música" },
+    "audio.ui": { "label": "Interfaz" },
+    "audio.muteUnfocused": { "label": "Silenciar en segundo plano" },
+    "controls.mouseSensitivity": { "label": "Sensibilidad del ratón" },
+    "controls.invertY": { "label": "Invertir eje Y del ratón" },
+    "controls.toggleSprint": { "label": "Correr al pulsar", "description": "Pulsa una vez en lugar de mantener." },
+    "controls.gamepadLookSpeed": { "label": "Velocidad de cámara (mando)" },
+    "controls.stickDeadzone": { "label": "Zona muerta del stick", "description": "Ignora movimientos pequeños (los sticks gastados derivan)." },
+    "accessibility.language": { "label": "Idioma", "description": "Menús y textos en pantalla." },
+    "accessibility.uiScale": { "label": "Tamaño de la interfaz" },
+    "accessibility.reduceMotion": { "label": "Reducir movimiento de cámara", "description": "Menos balanceo y sacudidas." },
+    "accessibility.subtitles": { "label": "Subtítulos" }
+  },
+  "choice": {
+    "low": "Baja",
+    "medium": "Media",
+    "high": "Alta",
+    "ultra": "Ultra",
+    "custom": "Personalizada",
+    "windowed": "Ventana",
+    "borderless": "Sin bordes",
+    "fullscreen": "Pantalla completa"
+  },
+  "unit": {
+    "chunks": "chunks",
+    "fps": "fps"
+  }
+}

@@ -2,9 +2,14 @@
 
 #include <functional>
 #include <string>
+#include <vector>
+
+#include "sage/platform/input.h"
 
 struct SDL_Window;
 struct SDL_GLContextState;
+struct SDL_Gamepad;
+struct SDL_Joystick;
 
 namespace sage {
 
@@ -36,12 +41,22 @@ public:
     void setVSync(bool enabled);
     // "windowed", "borderless" (fullscreen desktop) or "fullscreen" (exclusive).
     void setDisplayMode(const std::string& mode);
+    // Window size in windowed mode, and the screen mode used by exclusive fullscreen
+    // (the closest one the monitor supports). Borderless always uses the desktop size.
+    void setResolution(int width, int height);
+    // Sizes the monitor supports, largest first (includes the desktop size).
+    std::vector<std::pair<int, int>> availableResolutions() const;
     bool hasFocus() const;
     // Queues synthetic input as if the player did it (remote testing / MCP). Coordinates are
     // window pixels; button 1 = left, 2 = middle, 3 = right. Returns false if unknown.
     void injectMouseClick(float x, float y, int button);
     void injectMouseMove(float x, float y);
     bool injectKey(const std::string& sdlKeyName); // "Escape", "W", "Space", "F3"...
+    // A VIRTUAL gamepad (created on first use) that behaves exactly like a plugged-in one,
+    // for testing gamepad play and menu navigation without hardware. A pressed button is
+    // released again automatically one frame later; axes stay where they are set.
+    bool virtualPadPress(PadButton button);
+    bool virtualPadAxis(PadAxis axis, float value);
     // Relative mouse mode: hidden cursor, unlimited motion (first-person mouse look).
     void setMouseLocked(bool locked);
     bool isMouseLocked() const { return m_mouseLocked; }
@@ -73,6 +88,8 @@ public:
     static void* getGLProcAddress(const char* procName);
 
 private:
+    bool ensureVirtualPad();
+
     SDL_Window* m_window = nullptr;
     SDL_GLContextState* m_glContext = nullptr;
     std::function<void(const void*)> m_rawEventCallback;
@@ -82,8 +99,13 @@ private:
     bool m_wasResized = false;
     bool m_sdlVideoInitialized = false;
     bool m_mouseLocked = false;
+    std::vector<SDL_Gamepad*> m_gamepads; // Every connected gamepad
+    SDL_Joystick* m_virtualPad = nullptr;
+    std::vector<int> m_virtualRelease; // SDL buttons to release after the next poll
     bool m_vsync = true;
     std::string m_displayMode = "windowed";
+    int m_requestedWidth = 0, m_requestedHeight = 0;
+    bool applyFullscreenMode();
 };
 
 } // namespace sage

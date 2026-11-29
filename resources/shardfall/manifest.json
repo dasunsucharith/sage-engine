@@ -7,9 +7,11 @@
   "scripts": [
     "player.lua",
     "sounds.lua",
+    "hud.lua",
     "frontend.lua",
     "main.lua"
   ],
   "settings": "settings.json",
-  "input": "input.json"
+  "input": "input.json",
+  "lang": "lang"
 }

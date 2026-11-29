@@ -39,8 +39,9 @@ button:hover, button:focus-visible {
 }
 button:active { background-color: #e7c06866; }
 button.secondary { font-size: 17dp; font-weight: normal; padding: 9dp 18dp; width: auto; display: inline-block; margin: 4dp 6dp 4dp 0; }
-button.small { width: 150dp; font-size: 16dp; padding: 7dp 10dp; margin: 0 6dp 0 0; display: inline-block; text-align: center; border-left: 0; }
+button.small { width: 128dp; font-size: 16dp; padding: 7dp 10dp; margin: 0 6dp 0 0; display: inline-block; text-align: center; border-left: 0; }
 button.small:hover { padding-left: 10dp; }
+.colhead { display: inline-block; width: 128dp; margin-right: 6dp; text-align: center; font-size: 13dp; color: #9e978a; letter-spacing: 1dp; }
 button.capturing { background-color: #e7c068aa; color: #1b1406; }
 
 /* ---------- Panels ---------- */
@@ -117,3 +118,20 @@ scrollbarvertical { width: 8dp; margin-left: 6dp; }
 scrollbarvertical slidertrack { background-color: #ffffff10; border-radius: 4dp; }
 scrollbarvertical sliderbar { background-color: #e7c06880; border-radius: 4dp; min-height: 30dp; }
 scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; height: 0; }
+
+/* Text fields (the world seed). */
+input.text {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9dp 12dp;
+    font-size: 20dp;
+    color: #f6efe0;
+    background-color: #ffffff14;
+    border: 1dp #ffffff33;
+    border-radius: 4dp;
+    cursor: text;
+}
+input.text:hover, input.text:focus { border-color: #e7c068; }
+input.text:focus { background-color: #ffffff20; }
+input.text selection { background-color: #e7c06866; color: #1b1406; }

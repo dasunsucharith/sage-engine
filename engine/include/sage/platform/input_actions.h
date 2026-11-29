@@ -7,9 +7,11 @@
 //    its manifest):  { "actions": [ { "name": "jump", "label": "Jump", "category": "Movement",
 //                                     "bindings": ["Space"] } ] }
 //  * Binding names are key names as in input.isKeyDown ("W", "Space", "LeftShift", "F3",
-//    "1") or mouse buttons "MouseLeft", "MouseRight", "MouseMiddle".
-//  * Each action has up to kSlots bindings (primary + secondary). The player's changes are
-//    stored in settings.json (section "bindings"); defaults are never written.
+//    "1"), mouse buttons "MouseLeft", "MouseRight", "MouseMiddle", or gamepad buttons
+//    "PadA", "PadStart", "PadRightTrigger", "PadLeftStickUp"... (see PadButton).
+//  * Each action has two keyboard/mouse slots (primary, secondary) and one GAMEPAD slot
+//    ("gamepad": "PadA" in JSON; slot index 2). The player's changes are stored in
+//    settings.json (section "bindings"); defaults are never written.
 //  * Rebinding: startCapture(action, slot) makes the NEXT key/button press the new binding.
 //    A binding used by another action in the same category is reported as a conflict.
 // Headless (tests/test_input_actions.cpp).
@@ -25,14 +27,16 @@
 namespace sage {
 
 struct InputBinding {
-    enum class Device : std::uint8_t { None, Key, Mouse };
+    enum class Device : std::uint8_t { None, Key, Mouse, Pad };
     Device device = Device::None;
     Key key = Key::Unknown;
     MouseButton button = MouseButton::Left;
+    PadButton pad = PadButton::A;
 
     bool isSet() const { return device != Device::None; }
     bool operator==(const InputBinding& o) const {
-        return device == o.device && (device != Device::Key || key == o.key) && (device != Device::Mouse || button == o.button);
+        return device == o.device && (device != Device::Key || key == o.key) && (device != Device::Mouse || button == o.button) &&
+               (device != Device::Pad || pad == o.pad);
     }
     // "W", "MouseRight" ... (empty for none). parse() returns an unset binding if unknown.
     std::string name() const;
@@ -41,7 +45,8 @@ struct InputBinding {
 
 class InputActions {
 public:
-    static constexpr int kSlots = 2;
+    static constexpr int kSlots = 3;      // 0, 1 = keyboard/mouse; 2 = gamepad
+    static constexpr int kGamepadSlot = 2;
 
     struct Action {
         std::string name;

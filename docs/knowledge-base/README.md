@@ -32,6 +32,7 @@ This folder is the **engineering brain** of SAGE Engine. Every time we study a g
 | [024](024-gpu-pass-timing.md) | Non-Blocking GPU Timer Queries per Render Pass | Foundation Fix (post-`v1.6.0`) |
 | [025](025-cpu-frame-timing.md) | CPU Frame Sections, Per-Pass Submission Cost & Why SAGE Is Actually GPU/Driver-Bound | Foundation Fix (post-`v1.6.0`) |
 | [027](027-opaque-pass-draw-order.md) | Opaque Pass: Pixel-Bound Diagnosis, Terrain-Last & Front-to-Back Draw Order (Same Image, -8 to -15% GPU) | Foundation Fix (post-`v1.6.0`) |
+| [036](036-gamepads-translations-and-new-worlds.md) | Gamepads (Three Binding Slots, Virtual Stick Buttons), Translation Files (`@{key}`, Fallbacks, Reload-Safe Script Text) & Seeded New Worlds | Milestone M2 (post-`v1.7.0`) |
 | [035](035-settings-input-actions-and-game-ui.md) | Settings Registry, Rebindable Input Actions & RmlUi Game Menus (Settings as Upper Limits, Event Queue for Lua, AI-Tested Menus) | Milestone M2 (post-`v1.7.0`) |
 | [034](034-voxel-rendering-and-shader-bevels.md) | Voxel Rendering: Shader Bevels from World Position, Texture Arrays, Shader `#include`, Skinless Voxel Characters & Synthesized Material Sounds | Milestone M1 (post-`v1.7.0`) |
 | [033](033-job-system-and-greedy-meshing.md) | Job System, Palette Chunks, Streaming Order & Greedy Meshing with AO (3.7x Faster Mesher) | Milestone M1 (post-`v1.7.0`) |

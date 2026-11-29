@@ -3,6 +3,7 @@
 #include "sage/world/component_store.h"
 
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -450,6 +451,14 @@ public:
     // the existing world (and the player's edits) instead of regenerating it.
     void setVoxelWorld(std::unique_ptr<VoxelWorld> voxels, std::string configKey);
     const std::string& voxelConfigKey() const { return m_voxelConfigKey; }
+    // The scene "voxel" block (JSON text) and scene file the voxel world was built from, so
+    // SceneLoader::newVoxelWorld() can rebuild it with another seed.
+    void setVoxelSource(std::filesystem::path scenePath, std::string configJson) {
+        m_voxelScenePath = std::move(scenePath);
+        m_voxelSourceJson = std::move(configJson);
+    }
+    const std::filesystem::path& voxelScenePath() const { return m_voxelScenePath; }
+    const std::string& voxelSourceJson() const { return m_voxelSourceJson; }
     // Worker threads for background work (voxel generation/meshing). Set by the engine;
     // null in headless tests, where that work runs immediately instead.
     void setJobSystem(JobSystem* jobs) { m_jobs = jobs; }
@@ -473,6 +482,8 @@ private:
     SkySettings m_sky{};
     TerrainSettings m_terrain{};
     std::unique_ptr<VoxelWorld> m_voxels;
+    std::filesystem::path m_voxelScenePath;
+    std::string m_voxelSourceJson;
     std::string m_voxelConfigKey;
     JobSystem* m_jobs = nullptr;
 

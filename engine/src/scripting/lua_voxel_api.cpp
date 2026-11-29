@@ -11,11 +11,13 @@
 #include "scripting/lua_voxel_api.h"
 
 #include "sage/voxel/voxel_world.h"
+#include "sage/world/scene_loader.h"
 #include "sage/world/world.h"
 
 #include <sol/sol.hpp>
 
 #include <cmath>
+#include <cstdint>
 #include <iostream>
 #include <tuple>
 
@@ -47,6 +49,37 @@ void bindVoxelLuaApi(sol::state& state, std::function<World*()> getWorld) {
 
     t.set_function("isEnabled", [voxels]() -> bool { return voxels() != nullptr; });
     t.set_function("blockSize", []() -> float { return kBlockSize; });
+
+    // --- New worlds (docs/voxels.md#new-worlds-and-seeds) ---
+    // voxel.seed(): the current world's generator seed.
+    t.set_function("seed", [getWorld]() -> std::int64_t {
+        World* w = getWorld();
+        return w ? static_cast<std::int64_t>(SceneLoader::voxelSeed(*w)) : 0;
+    });
+    // voxel.seedFromText("Aethel"): the seed a player's text stands for (digits = that
+    // number, other text is hashed, empty = 0). Same text, same world, on every machine.
+    t.set_function("seedFromText", [](const std::string& text) -> std::int64_t {
+        return static_cast<std::int64_t>(SceneLoader::seedFromText(text));
+    });
+    // voxel.newWorld(seed): throws away the current voxel world and generates a new one
+    // from the scene's settings with this seed (a number, or text for seedFromText).
+    // Returns the seed used, or nil and an error.
+    t.set_function("newWorld", [getWorld](sol::object seedArg) -> std::tuple<sol::optional<std::int64_t>, std::string> {
+        World* w = getWorld();
+        if (!w) return {sol::nullopt, "no world"};
+        std::uint32_t seed = 0;
+        if (seedArg.is<double>()) {
+            const double d = std::floor(seedArg.as<double>());
+            seed = static_cast<std::uint32_t>(static_cast<std::int64_t>(d) & 0xffffffffll);
+        } else if (seedArg.is<std::string>()) {
+            seed = SceneLoader::seedFromText(seedArg.as<std::string>());
+        } else {
+            return {sol::nullopt, "voxel.newWorld(seed): seed must be a number or text"};
+        }
+        std::string error;
+        if (!SceneLoader::newVoxelWorld(*w, seed, error)) return {sol::nullopt, error};
+        return {static_cast<std::int64_t>(seed), ""};
+    });
 
     // --- Block types ---
     t.set_function("blockId", [voxels](const std::string& name) -> sol::optional<int> {
@@ -183,7 +216,7 @@ void bindVoxelLuaApi(sol::state& state, std::function<World*()> getWorld) {
         return static_cast<int>(cmd.requestId);
     });
     // Everything that happened since the last call:
-    //   { type = "changed" | "rejected", x, y, z, old = id, new = id, request = id, reason = "..." }
+    //   { type = "changed" | "rejected", x, y, z, old = id, new = id, request = id, reason = "...", reasonCode = "out_of_reach" }
     t.set_function("events", [voxels](sol::this_state ts) -> sol::table {
         sol::state_view lua(ts);
         sol::table out = lua.create_table();
@@ -200,6 +233,7 @@ void bindVoxelLuaApi(sol::state& state, std::function<World*()> getWorld) {
             ev["new"] = static_cast<int>(e.newBlock);
             ev["request"] = static_cast<int>(e.requestId);
             if (!e.reason.empty()) ev["reason"] = e.reason;
+            if (!e.reasonCode.empty()) ev["reasonCode"] = e.reasonCode;
             out[i++] = ev;
         }
         return out;

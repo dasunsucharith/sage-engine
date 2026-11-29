@@ -29,6 +29,25 @@ enum class MouseButton : std::size_t {
 // Case-insensitive lookup for scripting and config files (e.g. "W", "Space", "Escape")
 Key keyFromName(std::string_view name);
 
+// Gamepad buttons (Xbox-style names; PlayStation: A = Cross, B = Circle, X = Square, Y = Triangle).
+// The last ten are VIRTUAL buttons made from analog inputs (pushed more than halfway), so
+// stick directions and triggers can be bound to actions like any button.
+enum class PadButton : std::size_t {
+    A = 0, B, X, Y, Back, Start, LeftStick, RightStick, LeftShoulder, RightShoulder,
+    DpadUp, DpadDown, DpadLeft, DpadRight,
+    LeftTrigger, RightTrigger,
+    LeftStickUp, LeftStickDown, LeftStickLeft, LeftStickRight,
+    RightStickUp, RightStickDown, RightStickLeft, RightStickRight,
+    Count
+};
+enum class PadAxis : std::size_t { LeftX = 0, LeftY, RightX, RightY, LeftTrigger, RightTrigger, Count };
+
+// "A", "Start", "LeftShoulder", "DpadUp", "LeftTrigger", "LeftStickUp"... (case-insensitive).
+// Returns PadButton::Count if unknown.
+PadButton padButtonFromName(std::string_view name);
+const char* padButtonName(PadButton button);
+PadAxis padAxisFromName(std::string_view name); // "LeftX".."RightTrigger"; Count if unknown
+
 // Stores keyboard and mouse input state.
 //
 // Two clocks read input: the engine itself (once per rendered FRAME) and gameplay scripts
@@ -61,6 +80,17 @@ public:
     float tickMouseWheel() const { return m_tickMouseWheel; }
     void endTick(); // Called by the engine after every fixed tick
 
+    // --- Gamepad (the first connected one) ---
+    void setGamepadConnected(bool connected);
+    bool gamepadConnected() const { return m_padConnected; }
+    void setPadButton(PadButton button, bool isDown);
+    void setPadAxis(PadAxis axis, float value);          // Raw -1..1 (triggers 0..1)
+    void setStickDeadzone(float deadzone) { m_stickDeadzone = deadzone; }
+    bool isPadDown(PadButton button) const;
+    bool wasPadPressedThisTick(PadButton button) const;
+    // Axis with the dead zone applied (sticks: radial, rescaled so values still reach 1).
+    float padAxis(PadAxis axis) const;
+
     float mouseX() const { return m_mouseX; }
     float mouseY() const { return m_mouseY; }
     float mouseDeltaX() const { return m_mouseDeltaX; }
@@ -87,6 +117,14 @@ private:
     float m_tickMouseDeltaX = 0.0f;
     float m_tickMouseDeltaY = 0.0f;
     float m_tickMouseWheel = 0.0f;
+
+    static constexpr std::size_t kPadButtonCount = static_cast<std::size_t>(PadButton::Count);
+    static constexpr std::size_t kPadAxisCount = static_cast<std::size_t>(PadAxis::Count);
+    bool m_padConnected = false;
+    std::array<bool, kPadButtonCount> m_padDown{};
+    std::array<bool, kPadButtonCount> m_padTickPressed{};
+    std::array<float, kPadAxisCount> m_padAxes{};
+    float m_stickDeadzone = 0.18f;
 };
 
 } // namespace sage

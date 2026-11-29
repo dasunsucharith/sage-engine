@@ -202,6 +202,30 @@
       "version": "1.7.0+ (M2)",
       "domain": "AI verification of menus",
       "lesson": "An AI can test menus end-to-end if the engine can (1) draw the game UI into screenshots and (2) inject real SDL input events (SDL_PushEvent) at window pixel coordinates. 14 scripted checks (click settings, toggle, rebind via key capture, Escape cancel vs close, play/pause/resume) caught an Escape double-handling bug class before any human tried it."
+    },
+    {
+      "id": "L034",
+      "version": "1.7.0+ (M2)",
+      "domain": "Gamepad input testing",
+      "lesson": "SDL3 ignores joystick/gamepad events while the window lacks OS focus (SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS defaults off). Remote/AI tests run with another window in front, so a virtual-pad test passed or failed depending on window focus and looked like an RmlUi navigation bug. Enable the hint only when the test-only virtual pad is created. Also open EVERY gamepad: laptops can report phantom pads (4x 'PS3 Controller') ahead of the real one."
+    },
+    {
+      "id": "L035",
+      "version": "1.7.0+ (M2)",
+      "domain": "RmlUi translations",
+      "lesson": "Translate RML with SystemInterface::TranslateString (@{key} tokens): zero script support needed. But re-translating requires reloading documents, which drops text inserted from Lua (setText/setRml), e.g. a generated hotbar vanished after switching language. Expose a reload counter (gameui.reloadCount) and have scripts refill their text when it changes; this also makes .rml hot reload safe."
+    },
+    {
+      "id": "L036",
+      "version": "1.7.0+ (M2)",
+      "domain": "Settings with growing choices",
+      "lesson": "A choice setting whose options are discovered later (languages added by a game's lang folder after the engine declared accessibility.language) silently lost the saved value at the first declaration. Keep a non-fitting value aside (still saved) until a later declaration accepts it, and drop it only when the player picks something else. Proven by a test that fails when the kept-aside logic is removed."
+    },
+    {
+      "id": "L037",
+      "version": "1.7.0+ (M2)",
+      "domain": "E2E test timing",
+      "lesson": "After voxel.newWorld() frames slow down while chunks regenerate, so fixed sleeps (0.35 s) in end-to-end tests read state before the input was processed (flaky 9/10). Poll for the expected state with a timeout instead; the gamepad suite then passed 10/10 three runs in a row."
     }
   ],
   "aaaRoadmapToSurpassRAGE": [

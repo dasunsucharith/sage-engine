@@ -22,6 +22,7 @@
 
 namespace sage {
 
+class Localization;
 class Window;
 
 struct GameUIEvent {
@@ -52,6 +53,13 @@ public:
     void update();                  // Once per frame, before render()
     void render();
     void checkHotReload();          // Reloads documents whose .rml/.rcss files changed
+    // Reloads every open document (visibility is kept; text set from Lua is lost, so scripts
+    // watch reloadCount() / gameui.reloadCount() and fill it in again).
+    void reloadDocuments();
+    std::uint64_t reloadCount() const;
+    // @{key} in documents is translated with this (nullptr = shown as written). Call
+    // reloadDocuments() after changing the language.
+    void setLocalization(const Localization* localization);
 
     // --- Documents (paths relative to the project root) ---
     int open(const std::string& path);  // 0 on failure (the reason is logged)
@@ -70,6 +78,8 @@ public:
     std::string getValue(int document, const std::string& elementId) const;
     bool setValue(int document, const std::string& elementId, const std::string& value);
     bool focus(int document, const std::string& elementId);
+    // What has keyboard/gamepad focus: "doc:action" (data-action, else id, else tag), or "".
+    std::string focusedDescription() const;
 
     std::vector<GameUIEvent> drainEvents();
     // True while the mouse is over an interactive element (gameplay should ignore clicks).

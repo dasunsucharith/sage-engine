@@ -10,6 +10,7 @@ namespace sage {
 class AudioEngine;
 class InputActions;
 class GameUI;
+class Localization;
 class Settings;
 class InputState;
 class PhysicsWorld;
@@ -50,6 +51,9 @@ public:
     void setSettings(Settings* settings, InputActions* actions);
     // RmlUi game menus (gameui.* in Lua).
     void setGameUI(GameUI* ui);
+    // Translated strings (i18n.* in Lua). Every reload starts from `engineLangFolder`
+    // (assets/lang), then adds each resource's "lang" folder from its manifest.
+    void setLocalization(Localization* localization, const std::filesystem::path& engineLangFolder);
     bool reloadAll();
     void tick(double dt);
     void renderUI();

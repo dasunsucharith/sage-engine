@@ -2,6 +2,7 @@
 
 #include "sage/audio/audio_engine.h"
 #include "sage/core/job_system.h"
+#include "sage/core/localization.h"
 #include "sage/core/settings.h"
 #include "sage/editor/editor_ui.h"
 #include "sage/physics/physics_world.h"
@@ -44,6 +45,7 @@ struct EngineConfig {
     bool screenshotIncludesUi = false;     // --screenshot-ui: also draw the game UI (RmlUi) into it
     std::string gameId = "sage";       // Folder name for this game's settings (per-user data folder)
     std::filesystem::path iconPath;    // Optional PNG window/taskbar icon
+    bool resolutionFromCommandLine = false; // --resolution given: ignore the resolution setting this run
     std::filesystem::path settingsPath; // Optional: use this settings.json instead (--settings <file>)
     bool overrideCamera = false;
     Vec3 overrideCamPos{};
@@ -70,6 +72,7 @@ private:
     void writeSessionTelemetry(int totalFrames, double totalSeconds) const;
     void recordGpuPassTimings();
     void updateVoxels(); // Streaming + mesh hand-off, once per frame (docs/voxels.md)
+    void syncUiLanguage();          // Reloads UI documents after a language change
     void applySettings(bool force); // Pushes changed settings to window/renderer/audio/voxels
     void saveSettings();
 
@@ -133,6 +136,8 @@ private:
 
     // Player settings and input actions (docs/settings_and_input.md)
     Settings m_settings;
+    Localization m_localization; // Translated text: assets/lang + resource lang folders (docs/translations.md)
+    std::string m_uiLanguage;    // Language the open UI documents were loaded in
     InputActions m_actions;
     std::filesystem::path m_settingsPath;
     bool m_settingsPersist = false;      // false in --benchmark/--smoke-test: always defaults, never saved

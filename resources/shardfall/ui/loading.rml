@@ -14,9 +14,9 @@
 </head>
 <body>
     <div id="center">
-        <div id="what">GENERATING AETHEL</div>
+        <div id="what">@{loading.title}</div>
         <div id="track"><div id="bar"></div></div>
-        <div id="detail">Preparing the land...</div>
+        <div id="detail">@{loading.preparing}</div>
         <div id="tip"></div>
     </div>
 </body>

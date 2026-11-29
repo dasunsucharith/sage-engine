@@ -206,6 +206,7 @@ add_library(sage_core STATIC
     engine/src/scripting/lua_engine.cpp
     engine/src/scripting/lua_voxel_api.cpp
     engine/src/scripting/lua_gameui_api.cpp
+    engine/src/scripting/lua_i18n_api.cpp
     engine/src/ui/game_ui.cpp
     # RmlUi's own SDL3 input and OpenGL 3 render backends (compiled into the engine)
     ${rmlui_SOURCE_DIR}/Backends/RmlUi_Platform_SDL.cpp
@@ -213,6 +214,7 @@ add_library(sage_core STATIC
     engine/src/world/scene_loader.cpp
     engine/src/world/world.cpp
     engine/src/core/job_system.cpp
+    engine/src/core/localization.cpp
     engine/src/core/settings.cpp
     engine/src/platform/input_actions.cpp
     engine/src/voxel/block_registry.cpp
@@ -353,6 +355,7 @@ if(SAGE_BUILD_TESTS)
         tests/test_voxel_mesher.cpp
         tests/test_voxel_world.cpp
         tests/test_input_ticks.cpp
+        tests/test_localization.cpp
         tests/test_settings.cpp
         tests/test_input_actions.cpp
         tests/test_lua_settings.cpp

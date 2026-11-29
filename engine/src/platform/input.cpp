@@ -1,6 +1,7 @@
 #include "sage/platform/input.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cctype>
 #include <string>
 
@@ -57,6 +58,100 @@ Key keyFromName(std::string_view name) {
     if (lower == "f12") return Key::F12;
 
     return Key::Unknown;
+}
+
+namespace {
+constexpr const char* kPadNames[] = {
+    "A", "B", "X", "Y", "Back", "Start", "LeftStick", "RightStick", "LeftShoulder", "RightShoulder",
+    "DpadUp", "DpadDown", "DpadLeft", "DpadRight", "LeftTrigger", "RightTrigger",
+    "LeftStickUp", "LeftStickDown", "LeftStickLeft", "LeftStickRight",
+    "RightStickUp", "RightStickDown", "RightStickLeft", "RightStickRight"};
+constexpr const char* kAxisNames[] = {"LeftX", "LeftY", "RightX", "RightY", "LeftTrigger", "RightTrigger"};
+} // namespace
+
+PadButton padButtonFromName(std::string_view name) {
+    const std::string lower = toLowerCopy(name);
+    for (std::size_t i = 0; i < static_cast<std::size_t>(PadButton::Count); ++i) {
+        if (toLowerCopy(kPadNames[i]) == lower) return static_cast<PadButton>(i);
+    }
+    return PadButton::Count;
+}
+
+const char* padButtonName(PadButton button) {
+    const auto i = static_cast<std::size_t>(button);
+    return i < static_cast<std::size_t>(PadButton::Count) ? kPadNames[i] : "";
+}
+
+PadAxis padAxisFromName(std::string_view name) {
+    const std::string lower = toLowerCopy(name);
+    for (std::size_t i = 0; i < static_cast<std::size_t>(PadAxis::Count); ++i) {
+        if (toLowerCopy(kAxisNames[i]) == lower) return static_cast<PadAxis>(i);
+    }
+    return PadAxis::Count;
+}
+
+void InputState::setGamepadConnected(bool connected) {
+    m_padConnected = connected;
+    if (!connected) {
+        m_padDown.fill(false);
+        m_padAxes.fill(0.0f);
+    }
+}
+
+void InputState::setPadButton(PadButton button, bool isDown) {
+    const auto i = static_cast<std::size_t>(button);
+    if (i >= kPadButtonCount) return;
+    if (isDown && !m_padDown[i]) m_padTickPressed[i] = true;
+    m_padDown[i] = isDown;
+}
+
+void InputState::setPadAxis(PadAxis axis, float value) {
+    const auto i = static_cast<std::size_t>(axis);
+    if (i >= kPadAxisCount) return;
+    m_padAxes[i] = std::clamp(value, -1.0f, 1.0f);
+    // Virtual buttons with hysteresis: on above 0.5, off below 0.35 (no flicker at the edge).
+    const auto updateVirtual = [this](PadButton b, float v) {
+        const bool was = m_padDown[static_cast<std::size_t>(b)];
+        setPadButton(b, was ? v > 0.35f : v > 0.5f);
+    };
+    updateVirtual(PadButton::LeftTrigger, padAxis(PadAxis::LeftTrigger));
+    updateVirtual(PadButton::RightTrigger, padAxis(PadAxis::RightTrigger));
+    updateVirtual(PadButton::LeftStickUp, -padAxis(PadAxis::LeftY));
+    updateVirtual(PadButton::LeftStickDown, padAxis(PadAxis::LeftY));
+    updateVirtual(PadButton::LeftStickLeft, -padAxis(PadAxis::LeftX));
+    updateVirtual(PadButton::LeftStickRight, padAxis(PadAxis::LeftX));
+    updateVirtual(PadButton::RightStickUp, -padAxis(PadAxis::RightY));
+    updateVirtual(PadButton::RightStickDown, padAxis(PadAxis::RightY));
+    updateVirtual(PadButton::RightStickLeft, -padAxis(PadAxis::RightX));
+    updateVirtual(PadButton::RightStickRight, padAxis(PadAxis::RightX));
+}
+
+bool InputState::isPadDown(PadButton button) const {
+    const auto i = static_cast<std::size_t>(button);
+    return i < kPadButtonCount && m_padDown[i];
+}
+
+bool InputState::wasPadPressedThisTick(PadButton button) const {
+    const auto i = static_cast<std::size_t>(button);
+    return i < kPadButtonCount && m_padTickPressed[i];
+}
+
+float InputState::padAxis(PadAxis axis) const {
+    const auto i = static_cast<std::size_t>(axis);
+    if (i >= kPadAxisCount) return 0.0f;
+    if (axis == PadAxis::LeftTrigger || axis == PadAxis::RightTrigger) {
+        const float t = m_padAxes[i];
+        return t < 0.05f ? 0.0f : (t - 0.05f) / 0.95f;
+    }
+    // Radial dead zone on the whole stick, so diagonals aren't cut off; rescaled so the
+    // smallest movement outside the dead zone starts near 0 and full tilt still reaches 1.
+    const bool left = (axis == PadAxis::LeftX || axis == PadAxis::LeftY);
+    const float x = m_padAxes[static_cast<std::size_t>(left ? PadAxis::LeftX : PadAxis::RightX)];
+    const float y = m_padAxes[static_cast<std::size_t>(left ? PadAxis::LeftY : PadAxis::RightY)];
+    const float len = std::sqrt(x * x + y * y);
+    if (len <= m_stickDeadzone || len < 1e-6f) return 0.0f;
+    const float scaled = std::min((len - m_stickDeadzone) / (1.0f - m_stickDeadzone), 1.0f);
+    return m_padAxes[i] / len * scaled;
 }
 
 void InputState::beginFrame() {
@@ -142,6 +237,7 @@ bool InputState::wasMouseButtonPressedThisTick(MouseButton button) const {
 }
 
 void InputState::endTick() {
+    m_padTickPressed.fill(false);
     m_tickPressed.fill(false);
     m_tickReleased.fill(false);
     m_tickMousePressed.fill(false);

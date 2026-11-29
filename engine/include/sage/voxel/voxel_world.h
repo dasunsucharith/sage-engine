@@ -64,7 +64,8 @@ struct VoxelEvent {
     BlockId oldBlock = kAirBlock;
     BlockId newBlock = kAirBlock;
     std::uint32_t requestId = 0;
-    std::string reason; // Rejected only: why, in plain words
+    std::string reason;     // Rejected only: why, in plain (English) words
+    std::string reasonCode; // Rejected only: stable id for translations ("not_loaded", "out_of_reach"...)
 };
 
 // --- Mesh hand-off (simulation -> client renderer) ---
