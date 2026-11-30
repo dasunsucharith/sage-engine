@@ -48,6 +48,7 @@ function onShutdown()    -- Called when the resource stops or before hot-reload
 | `sage.getTime()` | Returns **simulation** seconds: advances by exactly the fixed timestep (1/60 s) on every tick, including catch-up ticks within one frame. Use it for all gameplay (orbits, timers, AI). Physics water buoyancy and `world.sampleWater()` use the same clock, so they always match the rendered waves. |
 | `sage.getRealTime()` | Returns wall-clock seconds since engine startup. Use it only for UI effects or profiling, never for gameplay (it is not deterministic). |
 | `sage.setTitle(title)` | Sets custom HUD text in the OS window title bar (FPS is appended automatically). |
+| `sage.isMeasuring()` | `true` during `--benchmark`, `--smoke-test` and `--screenshot` runs. Skip intros and splash screens then, so measurements show the real menu or game. |
 | `sage.quit()` | Requests a clean engine shutdown (ideal for Quit buttons in Lua Main/Pause Menus). |
 | `sage.saveData(key, content)` | Saves a string (e.g. JSON) to `saves/<resource folder>/<key>.dat`. **Each resource has its own save folder**, so two mods using the same key never overwrite each other. Writes are crash-safe (temp file, then swap). Keys may use `A-Z a-z 0-9 _ -` (other characters are dropped with a warning); max 16 MB per key. Returns `true` on success. |
 | `sage.loadData(key)` | Reads this resource's saved string (returns `""` if not found). Saves from older SAGE versions (`saves/<key>.dat`) are migrated automatically the first time they're loaded, and the old file is kept as `<key>.dat.migrated`. |
@@ -225,6 +226,15 @@ Right-handed 3D coordinates in meters: **`+Y` is up**, **`+Z` is forward** (`yaw
 | `gameui.reloadCount()` | Goes up whenever documents reload (an `.rml`/`.rcss` file was saved, or the language changed). Text set with `setText`/`setRml` is lost then: refill it when this changes. |
 | `gameui.focused()` | `"doc:action"` of the element with keyboard/gamepad focus (`""` if none). For tests. |
 
+### `worlds` *(saved worlds; see [Saved Worlds](saves.md))*
+| Function | Description |
+| :--- | :--- |
+| `worlds.list()` | Saved worlds, most recently played first: `{ id, name, seed, created, lastPlayed, playSeconds }`. |
+| `worlds.create(name, seed)` / `worlds.open(id)` | New world (seed: number or text) / load a saved one. The voxel world is rebuilt from the scene's settings with that seed. Returns the info (with `game`), or `nil, error`. |
+| `worlds.save([gameTable])` | Writes changed chunks (worker thread) and `world.json`; `gameTable` is stored as `game`. Returns `ok, error`. |
+| `worlds.current()`, `worlds.close()`, `worlds.isSaving()` | The open world (or `nil`); finish writing and detach; still writing? |
+| `worlds.delete(id)`, `worlds.rename(id, name)` | Manage the list. Return `ok, error`. |
+
 ### `i18n` *(translations; see [Translations](translations.md))*
 | Function | Description |
 | :--- | :--- |
@@ -242,6 +252,7 @@ Available when the scene has a `"voxel"` block (`voxel.isEnabled()`). Positions 
 | `voxel.isEnabled()` | `true` if this scene has a voxel world. |
 | `voxel.newWorld(seed)` | Throws the current voxel world away and generates a new one from the scene's settings with this seed: a number, or text (hashed, see below). Returns the seed used, or `nil, error`. See [New worlds and seeds](voxels.md#new-worlds-and-seeds). |
 | `voxel.seed()` | The current world's generator seed. |
+| `voxel.setHighlight(bx, by, bz)` | Outlines that block (usually `voxel.raycast`'s hit under the crosshair). `voxel.setHighlight()` removes the outline. Drawn by the voxel shader, so it costs nothing extra. |
 | `voxel.seedFromText(text)` | The seed a player's text stands for: digits are used as the number, other text is hashed, so `"Aethel"` is the same world on every machine. |
 | `voxel.blockSize()` | Block edge length in metres (`0.5`). |
 | `voxel.blockId(name)` | Numeric ID of a block type, or `nil` if unknown. Prefer names in your own code. |

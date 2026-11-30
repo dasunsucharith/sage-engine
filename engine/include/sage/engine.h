@@ -47,6 +47,7 @@ struct EngineConfig {
     std::filesystem::path iconPath;    // Optional PNG window/taskbar icon
     bool resolutionFromCommandLine = false; // --resolution given: ignore the resolution setting this run
     std::filesystem::path settingsPath; // Optional: use this settings.json instead (--settings <file>)
+    std::filesystem::path worldsPath;   // Optional: saved worlds folder (--worlds <folder>); default <user folder>/worlds
     bool overrideCamera = false;
     Vec3 overrideCamPos{};
     Vec3 overrideCamTarget{};

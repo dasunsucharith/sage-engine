@@ -126,6 +126,8 @@ int main(int argc, char* argv[]) {
             config.appName = std::string("Shardfall (SAGE Engine v") + sage::kEngineVersion + ")";
         } else if (arg == "--settings" && i + 1 < argc) {
             config.settingsPath = argv[++i]; // Use this settings.json (tests, portable installs)
+        } else if (arg == "--worlds" && i + 1 < argc) {
+            config.worldsPath = argv[++i]; // Saved worlds folder (tests, portable installs)
         } else if (arg == "--console") {
             // Game executables: keep log output in the console instead of log.txt
         } else if (arg == "--mute") {

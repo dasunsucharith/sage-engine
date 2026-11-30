@@ -1,6 +1,11 @@
 {
   "_comment": "Shardfall en español. Las claves que falten se muestran en inglés (en.json). Formato: docs/translations.md.",
   "_language": "Español",
+  "splash": {
+    "engine": "MOTOR SAGE",
+    "presents": "PRESENTA",
+    "skip": "Pulsa cualquier tecla para saltar"
+  },
   "menu": {
     "tagline": "SANA UN MUNDO ROTO",
     "play": "Jugar",
@@ -20,9 +25,22 @@
     "random": "Semilla al azar",
     "create": "Crear mundo",
     "back": "Volver",
-    "continue": "Seguir en el mundo actual",
-    "savesNote": "Los mundos aún no se guardan: el guardado llega con el Hito 3.",
-    "seedUsed": "Semilla: {1}"
+    "seedUsed": "Semilla: {1}",
+    "name": "Nombre del mundo",
+    "defaultName": "Nuevo mundo",
+    "worldInfo": "{1} · semilla {2}"
+  },
+  "worlds": {
+    "title": "Mundos",
+    "empty": "Aún no hay mundos. Crea uno para empezar.",
+    "back": "Volver",
+    "new": "Nuevo mundo",
+    "delete": "Borrar",
+    "confirmDelete": "¿Borrar?",
+    "details": "Semilla {1} · jugado {2}",
+    "minutes": "{1} min",
+    "hours": "{1} h {2} min",
+    "new_one": "menos de un minuto"
   },
   "pause": {
     "title": "En pausa",
@@ -68,7 +86,8 @@
     "welcome": "Bienvenido a Aethel. Clic izquierdo: romper, clic derecho: colocar, V: cámara, F: volar",
     "flying": "Volando (Espacio sube, Ctrl baja)",
     "walking": "Caminando",
-    "cantDo": "No se puede: {1}"
+    "cantDo": "No se puede: {1}",
+    "saved": "Partida guardada"
   },
   "reject": {
     "not_loaded": "esa parte del mundo no está cargada",
@@ -129,11 +148,28 @@
     "Actions": "Acciones"
   },
   "setting": {
-    "gameplay.startCamera": { "label": "Cámara inicial", "description": "Cámbiala cuando quieras con V.", "choices": { "first": "Primera persona", "third": "Tercera persona" } },
-    "gameplay.viewBobbing": { "label": "Balanceo de la vista", "description": "La mano se balancea al caminar." },
-    "gameplay.autoStep": { "label": "Subir bloques sueltos automáticamente" },
-    "gameplay.blockLabel": { "label": "Mostrar el nombre del bloque bajo la mira" },
-    "gameplay.timeOfDay": { "label": "Hora del día", "description": "El ciclo de día y noche llega con el modo supervivencia (Hito 4)." }
+    "gameplay.startCamera": {
+      "label": "Cámara inicial",
+      "description": "Cámbiala cuando quieras con V.",
+      "choices": {
+        "first": "Primera persona",
+        "third": "Tercera persona"
+      }
+    },
+    "gameplay.viewBobbing": {
+      "label": "Balanceo de la vista",
+      "description": "La mano se balancea al caminar."
+    },
+    "gameplay.autoStep": {
+      "label": "Subir bloques sueltos automáticamente"
+    },
+    "gameplay.blockLabel": {
+      "label": "Mostrar el nombre del bloque bajo la mira"
+    },
+    "gameplay.timeOfDay": {
+      "label": "Hora del día",
+      "description": "El ciclo de día y noche llega con el modo supervivencia (Hito 4)."
+    }
   },
   "block": {
     "grass": "Hierba",

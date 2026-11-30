@@ -146,6 +146,15 @@ end
 
 `voxel.setBlock(bx, by, bz, "stone")` changes a block immediately, with no checks. Use it only for "server-side" tools such as world-building scripts or a creative-mode editor.
 
+### Outlining the targeted block
+
+```lua
+local hit = voxel.raycast(eyeX, eyeY, eyeZ, dirX, dirY, dirZ, 6.0)
+if hit then voxel.setHighlight(hit.x, hit.y, hit.z) else voxel.setHighlight() end
+```
+
+The voxel fragment shader draws dark edges on the visible faces of that block. Because it runs in the same pass as the blocks themselves, the outline is hidden correctly behind other blocks, stays a constant width in pixels at any distance, and needs no extra geometry or draw call.
+
 ### Moving a player
 
 `voxel.moveBox` moves an upright box and slides it along walls. With a step height it climbs single blocks automatically:
@@ -191,9 +200,9 @@ print(voxel.seed())                          -- 3770452102: "Aethel" is hashed
 
 * **Numbers** are used as they are (mod 2^32). **Text** is hashed with FNV-1a, so players can share a word instead of a number and get the same world on any machine. `voxel.seedFromText(text)` gives the number without building a world.
 * `voxel.surfaceY(x, z)` asks the generator when a chunk isn't loaded, so a game can search for a good spawn point before anything has loaded. Shardfall looks outward in rings for dry land below the snow line (`findSpawn` in `main.lua`), and points the menu camera there so those chunks stream in first.
-* Worlds are not saved yet ([ADR 0006](adr/0006-voxel-collision-and-region-saves.md), Milestone 3). Scene hot reload rebuilds the world with the scene file's own seed.
+* `voxel.newWorld` makes an **unsaved** world. For worlds that are saved and listed, use `worlds.create(name, seed)` and `worlds.open(id)`, which rebuild the world the same way and attach its save folder ([Saved Worlds](saves.md)). Scene hot reload rebuilds the world with the scene file's own seed (an open saved world is written first).
 
-Shardfall's **New World** screen (`ui/new_world.rml`) is a seed field, a *Random seed* button and *Create world*. An empty field picks a random seed, and the seed is shown in the pause menu.
+Shardfall's **Worlds** screen (`ui/worlds.rml`) lists saved worlds; **New World** (`ui/new_world.rml`) asks for a name and a seed (empty = random). The world's name and seed are shown in the pause menu.
 
 Milestone 3 replaces this with a multi-stage generator (biomes, caves, ores, structures and the Shardfall story regions) that games configure from JSON and Lua ([ADR 0002](adr/0002-hybrid-infinite-world.md)).
 

@@ -4,6 +4,7 @@
 #include "sage/core/localization.h"
 #include "scripting/lua_gameui_api.h"
 #include "scripting/lua_i18n_api.h"
+#include "scripting/lua_worlds_api.h"
 
 #include "sage/core/settings.h"
 #include "sage/platform/input_actions.h"
@@ -128,6 +129,7 @@ struct LuaEngine::Impl {
     GameUI* gameUi = nullptr;
     Localization* localization = nullptr;
     fs::path engineLangFolder;
+    WorldsApiState worlds; // Survives script reloads (the open world stays open)
     // Translated text for `key`, else `fallback` (the untranslated label from JSON/C++).
     std::string tr(const std::string& key, const std::string& fallback) const {
         return localization ? localization->translate(key, fallback) : fallback;
@@ -156,6 +158,11 @@ struct LuaEngine::Impl {
             if (callbacks.setWindowTitle) {
                 callbacks.setWindowTitle(title);
             }
+        });
+        // True during --benchmark / --smoke-test / --screenshot runs: games skip intros and
+        // splash screens so measurements show the real menu or game.
+        sageTbl.set_function("isMeasuring", [this]() -> bool {
+            return callbacks.isMeasuring && callbacks.isMeasuring();
         });
         sageTbl.set_function("quit", [this]() {
             if (callbacks.requestQuit) {
@@ -394,6 +401,10 @@ struct LuaEngine::Impl {
 
         // --- gameui.* namespace (scripting/lua_gameui_api.cpp) ---
         bindGameUiLuaApi(state, [this]() { return gameUi; });
+        // --- worlds.* namespace (saved worlds; scripting/lua_worlds_api.cpp) ---
+        bindWorldsLuaApi(state, [this]() { return world; }, &worlds, [this]() {
+            return callbacks.getRealTimeSeconds ? callbacks.getRealTimeSeconds() : 0.0;
+        });
         // --- i18n.* namespace (scripting/lua_i18n_api.cpp) ---
         bindI18nLuaApi(state, [this]() -> const Localization* { return localization; });
 
@@ -1402,6 +1413,8 @@ bool LuaEngine::initialize(
 }
 
 void LuaEngine::setGameUI(GameUI* ui) { m_impl->gameUi = ui; }
+
+void LuaEngine::setWorldsFolder(const fs::path& folder) { m_impl->worlds.root = folder; }
 
 void LuaEngine::setLocalization(Localization* localization, const fs::path& engineLangFolder) {
     m_impl->localization = localization;

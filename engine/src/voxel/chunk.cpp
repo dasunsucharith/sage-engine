@@ -103,6 +103,12 @@ void PaletteStorage::compact() {
     std::vector<BlockId> palette;
     for (std::size_t i = 0; i < m_palette.size(); ++i) {
         if (counts[i] == 0) continue;
+        // The same id twice (possible after remapPalette) collapses into one entry.
+        const auto same = std::find(palette.begin(), palette.end(), m_palette[i]);
+        if (same != palette.end()) {
+            remap[i] = static_cast<int>(same - palette.begin());
+            continue;
+        }
         remap[i] = static_cast<int>(palette.size());
         palette.push_back(m_palette[i]);
     }
@@ -122,6 +128,12 @@ void PaletteStorage::compact() {
     m_palette = std::move(palette);
     m_words = std::move(words);
     m_bits = newBits;
+}
+
+bool PaletteStorage::remapPalette(const std::vector<BlockId>& newIds) {
+    if (newIds.size() != m_palette.size()) return false;
+    m_palette = newIds;
+    return true;
 }
 
 void PaletteStorage::serialize(std::vector<std::uint8_t>& out) const {

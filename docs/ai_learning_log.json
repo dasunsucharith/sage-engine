@@ -226,6 +226,42 @@
       "version": "1.7.0+ (M2)",
       "domain": "E2E test timing",
       "lesson": "After voxel.newWorld() frames slow down while chunks regenerate, so fixed sleeps (0.35 s) in end-to-end tests read state before the input was processed (flaky 9/10). Poll for the expected state with a timeout instead; the gamepad suite then passed 10/10 three runs in a row."
+    },
+    {
+      "id": "L038",
+      "version": "1.7.0+ (M2)",
+      "domain": "RmlUi rendering",
+      "lesson": "In RmlUi an element with its own opacity does not fade with a parent whose opacity animates: fading a splash container left the title fully visible over the menu. Fade the children explicitly (#splash.out .part { opacity: 0 }) and put the backdrop colour on the fading element, not on <body>. Keyframe animations are also avoided for reveals: class-driven transitions from Lua give a deterministic end state."
+    },
+    {
+      "id": "L039",
+      "version": "1.7.0+ (M2)",
+      "domain": "UI focus",
+      "lesson": "After hiding a modal document, RmlUi keeps focus on an element inside the hidden document, so Enter/gamepad A did nothing after the splash. GameUI::hide() and the Enter/A handlers now call ensureFocus(), which moves focus to the top visible document's autofocus element (invisibly, Focus(false))."
+    },
+    {
+      "id": "L040",
+      "version": "1.7.0+ (M2)",
+      "domain": "Voxel rendering",
+      "lesson": "A targeted-block outline needs no line renderer: the voxel fragment shader already has the world position, so floor(worldPos/blockSize - faceNormal*0.01) == highlightBlock picks the faces of one block, and the edge distance in block units divided by fwidth gives a constant-pixel-width line. Depth is correct for free and it costs one vec4 uniform."
+    },
+    {
+      "id": "L041",
+      "version": "1.7.0+ (M3)",
+      "domain": "Save formats",
+      "lesson": "Never store registry ids in a save: they depend on block JSON load order. Each saved chunk carries its palette as block NAMES (the palette is tiny: usually < 16 entries), and loading remaps names to the current registry, with unknown names becoming air (logged). Proven by a test that decodes a chunk into a reordered, shrunk registry."
+    },
+    {
+      "id": "L042",
+      "version": "1.7.0+ (M3)",
+      "domain": "Background saving",
+      "lesson": "If a flush moves chunks out of the staging map before they are on disk, a worker that reloads the same chunk in between reads the OLD region data. Copy the staging map instead, write, then erase only entries whose serial number is unchanged (a chunk staged again meanwhile stays staged)."
+    },
+    {
+      "id": "L043",
+      "version": "1.7.0+ (M3)",
+      "domain": "RmlUi navigation",
+      "lesson": "Buttons styled 'nav: vertical' never respond to Left/Right, so gamepad players could not reach the 2nd/3rd binding columns or a Delete button beside a list row. Use 'nav: auto' (spatial) for buttons and text fields. After rebuilding a list with setRml, focus is lost: re-focus the element the player was on (e.g. the 'Delete?' confirmation)."
     }
   ],
   "aaaRoadmapToSurpassRAGE": [

@@ -51,6 +51,7 @@ local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 local function say(text)
     game.toast, game.toastTime = text, 2.5
 end
+game.say = say -- Other scripts show messages too (frontend.lua: "Game saved")
 
 -- Called by the New World screen after voxel.newWorld(): the spawn point must be found
 -- again and the session counters start over.
@@ -70,14 +71,35 @@ local function findSpawn()
     return 0.25, 0.25
 end
 
-function game.resetForNewWorld()
-    game.spawnX, game.spawnZ = findSpawn()
+-- `saved` is the "game" table from world.json (worlds.open), or nil for a new world.
+function game.resetForNewWorld(saved)
+    local p = saved and saved.player
+    if p and p.x and p.y and p.z then
+        game.spawnX, game.spawnZ = p.x, p.z
+        game.restore = p -- Put the player back exactly where they were (after the area loads)
+    else
+        game.spawnX, game.spawnZ = findSpawn()
+        game.restore = nil
+    end
     Frontend.focusX, Frontend.focusZ = game.spawnX, game.spawnZ -- Stream the land around it
     game.ready = false
     game.target = nil
     game.toast, game.toastTime = nil, 0.0
-    game.blocksPlaced, game.blocksBroken = 0, 0
+    game.selected = (saved and saved.selected) or 1
+    game.thirdPerson = (saved and saved.thirdPerson) or false
+    game.blocksPlaced = (saved and saved.stats and saved.stats.placed) or 0
+    game.blocksBroken = (saved and saved.stats and saved.stats.broken) or 0
     Player.flying = false
+end
+
+-- What worlds.save() keeps in world.json ("game"): read back by resetForNewWorld.
+function game.saveData()
+    return {
+        player = { x = Player.x, y = Player.y, z = Player.z, yaw = Player.yaw, pitch = Player.pitch, flying = Player.flying },
+        selected = game.selected,
+        thirdPerson = game.thirdPerson,
+        stats = { placed = game.blocksPlaced, broken = game.blocksBroken },
+    }
 end
 
 -- Settings that need work when they change (fog follows the render distance, etc.).
@@ -342,10 +364,18 @@ function onTick(dt)
     if state == "loading" then
         -- Chunks stream in on worker threads; spawn once the ground under us exists.
         local sx, sz = game.spawnX or 0.25, game.spawnZ or 0.25
-        local ready = voxel.isAreaReady(sx, voxel.surfaceY(sx, sz), sz)
+        local r = game.restore
+        local ready = voxel.isAreaReady(sx, r and r.y or voxel.surfaceY(sx, sz), sz)
         Frontend.updateLoading(dt, ready)
         if ready and not game.ready then
-            Player.spawnAt(sx, sz)
+            if r then
+                Player.x, Player.y, Player.z = r.x, r.y, r.z
+                Player.yaw, Player.pitch = r.yaw or Player.yaw, r.pitch or Player.pitch
+                Player.flying = r.flying or false
+                Player.vy = 0.0
+            else
+                Player.spawnAt(sx, sz)
+            end
             game.ready = true
         end
         if game.ready and Frontend.loadingTime > 0.8 then
@@ -449,6 +479,8 @@ function onRenderUI()
 end
 
 function onShutdown()
+    -- Quitting (or a script reload) never loses progress in an open world.
+    if worlds.current() then worlds.save(game.saveData()) end
     input.setMouseLocked(false)
     Sounds.stopAmbience()
 end

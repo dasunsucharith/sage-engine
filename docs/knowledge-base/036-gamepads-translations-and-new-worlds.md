@@ -58,3 +58,10 @@ A good spawn point is found before any chunk exists: `voxel.surfaceY` falls back
 * **SDL drops gamepad events while the window is in the background.** Automated tests usually run with another window focused, so gamepad tests passed or failed depending on which window was in front. The virtual test pad now sets `SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS`. Real players never get that pad, so their controller still does nothing while the game is alt-tabbed.
 * **Wait for results, not for time.** Right after a new world is created, frames are slow while chunks generate. Fixed sleeps in tests then read the state before the press was handled. Polling for the expected state, with a timeout, made the gamepad suite reliable.
 * **Shaped scripts need more than a font.** Sinhala, Tamil, Arabic and Devanagari need HarfBuzz shaping in RmlUi's font engine. Shardfall ships English and Spanish until that is added (ADR 0008).
+
+## 5. Closing Milestone 2: splash, block outline and proof
+
+* **Splash:** a class-driven reveal (`ui/splash.rml` + `frontend.lua`) that fades into the live main menu. `sage.isMeasuring()` skips it in `--benchmark`, `--smoke-test` and `--screenshot` runs, so menu benchmarks stay comparable with earlier ones.
+* **Block outline:** `voxel.setHighlight(bx, by, bz)` sets one `vec4` uniform. The voxel fragment shader finds the faces of that block (`floor(worldPos/0.5 - faceNormal*0.01)`) and darkens a line whose width is measured in pixels using `fwidth`. It is depth-correct with no extra pass.
+* **Measured:** `gameUi` = 0.11 ms CPU per frame in the menu (Release `--benchmark 900`, two runs: p50 0.85/0.86 ms per frame overall) and 0.11 ms in game (live snapshot). The target was < 0.5 ms.
+* **Layouts** were checked at 1280×720, 1920×1080 and 2560×1440 in Spanish, the longest strings. Two fixes came out of it: setting values no longer wrap ("8 chunks"), and buttons in the New World screen are aligned.

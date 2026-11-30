@@ -36,6 +36,47 @@ VoxelWorld::VoxelWorld(std::shared_ptr<const BlockRegistry> registry, std::uniqu
 VoxelWorld::~VoxelWorld() {
     // Jobs capture `this`: never let one outlive the world.
     while (m_jobsInFlight.load() > 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    // Never lose a player's changes: whatever wasn't saved yet is written now.
+    if (m_store) {
+        for (auto& [c, slot] : m_slots) {
+            if (!slot.changed || !slot.chunk) continue;
+            std::vector<std::uint8_t> payload;
+            ChunkStore::encode(*slot.chunk, *m_registry, payload);
+            m_store->stage(c, std::move(payload));
+        }
+        m_store->flush();
+    }
+}
+
+std::size_t VoxelWorld::saveChanges() {
+    if (!m_store) return 0;
+    std::size_t staged = 0;
+    for (auto& [c, slot] : m_slots) {
+        if (!slot.changed || !slot.chunk) continue;
+        std::vector<std::uint8_t> payload;
+        ChunkStore::encode(*slot.chunk, *m_registry, payload); // Cheap copy on this thread...
+        m_store->stage(c, std::move(payload));
+        slot.changed = false;
+        ++staged;
+    }
+    if (m_store->stagedCount() == 0) return 0;
+    m_savesInFlight.fetch_add(1);
+    std::shared_ptr<ChunkStore> store = m_store;
+    runJob([this, store]() { // ...compression and disk writes on a worker
+        store->flush();
+        m_savesInFlight.fetch_sub(1);
+    });
+    return staged;
+}
+
+void VoxelWorld::waitForSave() const {
+    while (m_savesInFlight.load() > 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+}
+
+std::size_t VoxelWorld::changedChunkCount() const {
+    std::size_t n = 0;
+    for (const auto& [c, slot] : m_slots) n += slot.changed ? 1 : 0;
+    return n;
 }
 
 void VoxelWorld::runJob(std::function<void()> job) {
@@ -85,6 +126,7 @@ bool VoxelWorld::setBlock(const BlockPos& p, BlockId id) {
     const BlockPos l = localOf(p);
     if (it->second.chunk->get(l.x, l.y, l.z) == id) return true;
     it->second.chunk->set(l.x, l.y, l.z, id);
+    it->second.changed = true;
     markDirtyAround(p);
     return true;
 }
@@ -186,10 +228,12 @@ void VoxelWorld::scheduleGeneration() {
         if (m_slots.count(c) || !inGenerateRange(c)) continue;
         m_slots[c].generating = true;
         const VoxelGenerator* gen = m_generator.get();
-        runJob([this, c, gen]() {
+        ChunkStore* store = m_store.get();
+        runJob([this, c, gen, store]() {
             const auto t0 = Clock::now();
             auto ch = std::make_unique<Chunk>(c);
-            gen->generate(*ch);
+            // A chunk the player changed comes from the save; every other one from the seed.
+            if (!store || !store->load(*ch, *m_registry)) gen->generate(*ch);
             ch->storage().compact();
             GeneratedResult r{std::move(ch), msSince(t0)};
             std::lock_guard<std::mutex> lock(m_resultMutex);
@@ -371,6 +415,12 @@ void VoxelWorld::unloadFarChunks() {
         const ChunkCoord c = it->first;
         if (static_cast<float>(dist2(c, m_center)) > r * r && !it->second.meshInFlight) {
             if (it->second.hasGeometry) queueMeshUpdate({c, true, {}});
+            if (it->second.changed && it->second.chunk && m_store) {
+                // Keep the player's changes: staged now, written by the next saveChanges().
+                std::vector<std::uint8_t> payload;
+                ChunkStore::encode(*it->second.chunk, *m_registry, payload);
+                m_store->stage(c, std::move(payload));
+            }
             it = m_slots.erase(it); // A generation job still running for it is dropped on arrival
         } else {
             ++it;

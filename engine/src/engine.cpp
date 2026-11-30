@@ -291,12 +291,23 @@ bool Engine::initialize() {
     callbacks.isMouseLocked = [this]() -> bool {
         return m_window.isMouseLocked();
     };
+    callbacks.isMeasuring = [this]() -> bool {
+        return m_config.maxFrames > 0; // --benchmark, --smoke-test, --screenshot
+    };
 
     m_lua.setResourceFilter(m_config.onlyResource);
     m_lua.setSettings(&m_settings, &m_actions);
     m_lua.setGameUI(&m_gameUI);
     m_gameUI.setLocalization(&m_localization);
     m_lua.setLocalization(&m_localization, m_projectRoot / "assets" / "lang");
+    {
+        fs::path worlds = m_config.worldsPath;
+        if (worlds.empty()) {
+            const std::string dir = Window::userDataDirectory(m_config.gameId);
+            worlds = dir.empty() ? (m_projectRoot / "worlds") : (fs::path(dir) / "worlds");
+        }
+        m_lua.setWorldsFolder(worlds);
+    }
     m_lua.initialize(resolvedResources, m_world, m_physics, m_audio, m_input, std::move(callbacks));
     if (m_renderer) {
         // Pre-warm all scene & Lua .glb models, 3D terrain & instanced grass BEFORE Frame 1 (eliminates v1.3 226ms hitch!)

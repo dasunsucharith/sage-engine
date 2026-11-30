@@ -111,6 +111,7 @@ private:
     GLuint m_normalArray = 0;    // <name>_n.png normal maps (flat where missing)
     float m_normalStrength = 1.0f;
     float m_bevelStrength = 1.0f;
+    glm::vec4 m_highlight{0.0f, 0.0f, 0.0f, 0.0f}; // xyz = block, w = 1 when outlined (VoxelWorld::highlight)
 
     GLuint m_program = 0;
     GLuint m_shadowProgram = 0;
@@ -120,7 +121,7 @@ private:
               shadowTexel = -1, cameraPos = -1, sunDir = -1, sunColor = -1, skyZenith = -1, skyHorizon = -1,
               groundAmbient = -1, ambientIntensity = -1, fogStart = -1, fogEnd = -1, pointCount = -1, pointPos = -1,
               pointColor = -1, tileMask = -1, tilesEnabled = -1, tileSize = -1, tilesY = -1, slices = -1,
-              cameraForward = -1, clusterNear = -1, clusterLogScale = -1;
+              cameraForward = -1, clusterNear = -1, clusterLogScale = -1, highlight = -1;
     } m_loc;
     GLint m_shadowLvp = -1;
     GLint m_shadowOrigin = -1;

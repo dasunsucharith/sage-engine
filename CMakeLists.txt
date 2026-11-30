@@ -182,6 +182,22 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(rmlui)
 
+# 13. zstd 1.5.7 (BSD): compresses saved world chunks (ADR 0006, docs/saves.md)
+set(ZSTD_BUILD_PROGRAMS OFF CACHE BOOL "" FORCE)
+set(ZSTD_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+set(ZSTD_BUILD_STATIC ON CACHE BOOL "" FORCE)
+set(ZSTD_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(ZSTD_LEGACY_SUPPORT OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(
+    zstd
+    URL https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    SOURCE_SUBDIR build/cmake
+)
+FetchContent_MakeAvailable(zstd)
+# Older zstd CMake files don't export the header folder with the static target.
+target_include_directories(libzstd_static INTERFACE $<BUILD_INTERFACE:${zstd_SOURCE_DIR}/lib>)
+
 find_package(OpenGL REQUIRED)
 
 # ------------------------------------------------------------------------------
@@ -207,6 +223,7 @@ add_library(sage_core STATIC
     engine/src/scripting/lua_voxel_api.cpp
     engine/src/scripting/lua_gameui_api.cpp
     engine/src/scripting/lua_i18n_api.cpp
+    engine/src/scripting/lua_worlds_api.cpp
     engine/src/ui/game_ui.cpp
     # RmlUi's own SDL3 input and OpenGL 3 render backends (compiled into the engine)
     ${rmlui_SOURCE_DIR}/Backends/RmlUi_Platform_SDL.cpp
@@ -222,6 +239,8 @@ add_library(sage_core STATIC
     engine/src/voxel/chunk_mesher.cpp
     engine/src/voxel/voxel_generator.cpp
     engine/src/voxel/voxel_world.cpp
+    engine/src/voxel/chunk_store.cpp
+    engine/src/voxel/world_saves.cpp
 )
 
 target_include_directories(sage_core
@@ -260,6 +279,7 @@ target_link_libraries(sage_core
         SDL3::SDL3-static
         OpenGL::GL
         lua_static
+        libzstd_static
         glm::glm
         Jolt
         imgui_static
@@ -356,6 +376,7 @@ if(SAGE_BUILD_TESTS)
         tests/test_voxel_world.cpp
         tests/test_input_ticks.cpp
         tests/test_localization.cpp
+        tests/test_world_saves.cpp
         tests/test_settings.cpp
         tests/test_input_actions.cpp
         tests/test_lua_settings.cpp

@@ -41,6 +41,7 @@ void VoxelRenderer::fetchUniformLocations() {
     m_loc.blockNormals = gl::getUniformLocation(p, "uBlockNormals");
     m_loc.normalStrength = gl::getUniformLocation(p, "uNormalStrength");
     m_loc.bevelStrength = gl::getUniformLocation(p, "uBevelStrength");
+    m_loc.highlight = gl::getUniformLocation(p, "uHighlight");
     m_loc.wetness = gl::getUniformLocation(p, "uWetness");
     m_loc.time = gl::getUniformLocation(p, "uTime");
     m_loc.cloudShadows = gl::getUniformLocation(p, "uCloudShadowsEnabled");
@@ -231,6 +232,11 @@ void VoxelRenderer::sync(const VoxelWorld* voxels, std::vector<ChunkMeshUpdate>&
         }
         return;
     }
+    if (const auto& h = voxels->highlight()) {
+        m_highlight = glm::vec4(static_cast<float>(h->x), static_cast<float>(h->y), static_cast<float>(h->z), 1.0f);
+    } else {
+        m_highlight.w = 0.0f;
+    }
     if (voxels->instanceId() != m_worldInstance) {
         clearChunks(); // A new voxel world: nothing we hold belongs to it
         buildTextureArray(*voxels);
@@ -326,6 +332,7 @@ int VoxelRenderer::drawOpaque(const VoxelLightingFrame& f, const glm::vec4 frust
     gl::uniform1i(m_loc.blockNormals, kBlockNormalUnit);
     gl::uniform1f(m_loc.normalStrength, m_normalStrength);
     gl::uniform1f(m_loc.bevelStrength, m_bevelStrength);
+    gl::uniform4fv(m_loc.highlight, 1, glm::value_ptr(m_highlight));
     gl::uniform1f(m_loc.wetness, std::clamp(f.wetness, 0.0f, 1.0f));
     gl::uniform1f(m_loc.time, f.time);
     gl::uniform1i(m_loc.cloudShadows, f.cloudShadows ? 1 : 0);

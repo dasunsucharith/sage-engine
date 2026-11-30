@@ -1,6 +1,11 @@
 {
   "_comment": "Shardfall strings in English (the fallback for every other language). Used as @{key} in ui/*.rml and i18n.t(\"key\") in Lua. Format: docs/translations.md.",
   "_language": "English",
+  "splash": {
+    "engine": "SAGE ENGINE",
+    "presents": "PRESENTS",
+    "skip": "Press any key to skip"
+  },
   "menu": {
     "tagline": "HEAL A BROKEN WORLD",
     "play": "Play",
@@ -20,9 +25,22 @@
     "random": "Random seed",
     "create": "Create world",
     "back": "Back",
-    "continue": "Continue current world",
-    "savesNote": "Worlds are not saved yet: saving arrives with Milestone 3.",
-    "seedUsed": "Seed: {1}"
+    "seedUsed": "Seed: {1}",
+    "name": "World name",
+    "defaultName": "New World",
+    "worldInfo": "{1} · seed {2}"
+  },
+  "worlds": {
+    "title": "Worlds",
+    "empty": "No worlds yet. Create one to start.",
+    "back": "Back",
+    "new": "New world",
+    "delete": "Delete",
+    "confirmDelete": "Delete?",
+    "details": "Seed {1} · played {2}",
+    "minutes": "{1} min",
+    "hours": "{1} h {2} min",
+    "new_one": "less than a minute"
   },
   "pause": {
     "title": "Paused",
@@ -68,7 +86,8 @@
     "welcome": "Welcome to Aethel. Left click: break, right click: place, V: camera, F: fly",
     "flying": "Flying (Space up, Ctrl down)",
     "walking": "Walking",
-    "cantDo": "Can't do that: {1}"
+    "cantDo": "Can't do that: {1}",
+    "saved": "Game saved"
   },
   "reject": {
     "not_loaded": "that part of the world isn't loaded",
@@ -134,11 +153,28 @@
     "Actions": "Actions"
   },
   "setting": {
-    "gameplay.startCamera": { "label": "Starting camera", "description": "Switch any time with V.", "choices": { "first": "First person", "third": "Third person" } },
-    "gameplay.viewBobbing": { "label": "View bobbing", "description": "The hand sways while walking." },
-    "gameplay.autoStep": { "label": "Climb single blocks automatically" },
-    "gameplay.blockLabel": { "label": "Show block names under the crosshair" },
-    "gameplay.timeOfDay": { "label": "Time of day", "description": "Day/night cycle arrives with the survival loop (Milestone 4)." }
+    "gameplay.startCamera": {
+      "label": "Starting camera",
+      "description": "Switch any time with V.",
+      "choices": {
+        "first": "First person",
+        "third": "Third person"
+      }
+    },
+    "gameplay.viewBobbing": {
+      "label": "View bobbing",
+      "description": "The hand sways while walking."
+    },
+    "gameplay.autoStep": {
+      "label": "Climb single blocks automatically"
+    },
+    "gameplay.blockLabel": {
+      "label": "Show block names under the crosshair"
+    },
+    "gameplay.timeOfDay": {
+      "label": "Time of day",
+      "description": "Day/night cycle arrives with the survival loop (Milestone 4)."
+    }
   },
   "block": {
     "grass": "Grass",

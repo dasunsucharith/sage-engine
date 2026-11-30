@@ -277,12 +277,14 @@ bool GameUI::processEvent(const void* sdlEvent) {
     // A (or Enter) presses the focused button: a real click, so menus behave the same with
     // a mouse, keyboard or gamepad.
     const auto activateFocused = [&]() {
+        m.ensureFocus();
         Rml::Element* f = m.context->GetFocusElement();
         if (!f || f->GetTagName() == "body") return false;
         f->Click();
         return true;
     };
     if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && (ev.key.key == SDLK_RETURN || ev.key.key == SDLK_KP_ENTER)) {
+        m.ensureFocus(); // Focus may still be in a screen that was just hidden (the splash)
         Rml::Element* f = m.context->GetFocusElement();
         if (f && f->GetTagName() == "button") return activateFocused();
     }
@@ -434,6 +436,7 @@ void GameUI::hide(int document) {
     if (it == m.docs.end() || !it->second.element) return;
     it->second.visible = false;
     it->second.element->Hide();
+    m.ensureFocus(); // Hand keyboard/gamepad focus to the screen that is now on top
 }
 
 bool GameUI::isVisible(int document) const {

@@ -39,6 +39,7 @@ THIRD_PARTY = """Third-party software in this game (all permit free redistributi
   FreeType ............ FreeType License ........ https://freetype.org
       Portions of this software are copyright (c) The FreeType Project (www.freetype.org).
       All rights reserved.
+  zstd ................ BSD License ............. https://github.com/facebook/zstd
   Lato font ........... SIL Open Font License ... assets/fonts/LICENSE.txt
   Ambient recordings .. MIT / CC0 ............... assets/audio/survival/CREDITS_AND_LICENSES.txt
   Microsoft Visual C++ runtime (redistributable DLLs) .. Microsoft Visual Studio license terms

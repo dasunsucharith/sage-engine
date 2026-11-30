@@ -88,7 +88,18 @@ Event values: sliders report their number as text (`"0.75"`), checkboxes `"true"
 
 Shardfall's settings screen has no hand-written rows. `frontend.lua` asks the engine for every setting (`settings.list("graphics")`) and every action (`input.actions()`), builds the RML for them and inserts it with `gameui.setRml`. New engine or game settings therefore appear automatically, with the right control: checkbox, slider with live value and unit, or dropdown. See [Settings and Input](settings_and_input.md).
 
-## 5. A HUD
+## 5. A splash screen
+
+Shardfall's `ui/splash.rml` shows how to sequence a screen from Lua: every part starts hidden (`opacity: 0`), and `frontend.lua` adds the class `on` to each part at set times, so RCSS transitions do the animation. When it ends, the main menu is shown **under** the splash, the splash is shown again to bring it to the front, and its class `out` fades it away, revealing the menu and its camera flight.
+
+Two RmlUi details matter here:
+
+* **Opacity doesn't pass to children that have their own `opacity`.** Fading the parent left the title fully visible, so the RCSS fades the parts too (`#splash.out .part { opacity: 0; }`).
+* **Hiding a document hands focus to the screen now on top,** so Enter or A presses the main menu's `autofocus` button right after the splash.
+
+Skip intros in measured runs: `if sage.isMeasuring() then Frontend.setState("menu") end`.
+
+## 6. A HUD
 
 Shardfall's in-game HUD (`ui/hud.rml` + `hud.lua`) is an RmlUi document too: crosshair, the name of the block you look at, a hotbar with block icons, messages and the F3 debug panel. Two things make a HUD different from a menu:
 
@@ -97,7 +108,7 @@ Shardfall's in-game HUD (`ui/hud.rml` + `hud.lua`) is an RmlUi document too: cro
 
 The block icons are small isometric renders made by `python tools/generate_block_icons.py` from the block textures (`assets/textures/blocks/icons/*.png`). Run it again after changing a texture.
 
-## 6. Testing menus with an AI assistant
+## 7. Testing menus with an AI assistant
 
 The [MCP bridge](mcp.md) can see and use menus:
 
@@ -107,8 +118,8 @@ The [MCP bridge](mcp.md) can see and use menus:
 
 * `send_input` with `pad_button` / `pad_axis` drives a virtual gamepad, so gamepad-only navigation is tested the same way.
 
-Shardfall's menus are verified this way: 16 mouse/keyboard checks (open settings, toggle an option, rebind a key, cancel with Escape, new world, play, pause and resume), 10 gamepad-only checks (navigate, create a world, walk, look, hotbar, fly, pause, resume) and 18 translation checks (switch to Spanish and back, translated labels, a seeded world).
+Shardfall's menus are verified this way: 17 mouse/keyboard checks (skip the splash, open settings, toggle an option, rebind a key, cancel with Escape, new world, play, pause and resume), 10 gamepad-only checks (navigate, create a world, walk, look, hotbar, fly, pause, resume) and 18 translation checks (switch to Spanish and back, translated labels, a seeded world).
 
-## 7. Performance
+## 8. Performance
 
-RmlUi only re-lays out what changed and draws in a few batched calls. Shardfall's main menu costs about **0.2 ms CPU per frame** (`gameUi` in the CPU profiler; target < 0.5 ms). With no document visible, the UI costs nothing.
+RmlUi only re-lays out what changed and draws in a few batched calls. Shardfall's main menu and in-game HUD each cost about **0.11 ms CPU per frame** (Release `--benchmark`) (`gameUi` in the CPU profiler; target < 0.5 ms). With no document visible, the UI costs nothing.

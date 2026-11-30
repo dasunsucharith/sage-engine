@@ -10,9 +10,13 @@
 -- Guides: docs/game_ui.md, docs/settings_and_input.md, docs/translations.md.
 
 Frontend = {
-    state = "menu",          -- "menu" | "loading" | "playing" | "paused"
+    state = "menu",          -- "splash" | "menu" | "loading" | "playing" | "paused"
+    splashing = false,       -- The splash (or its fade over the menu) is on screen
+    splashTime = 0.0,
     settingsOpen = false,
     newWorldOpen = false,    -- The New World screen over the main menu
+    worldsOpen = false,      -- The Worlds screen (saved worlds)
+    autosaveTime = 0.0,
     hasWorld = false,        -- A world was played this session ("Continue" is offered)
     seed = nil,              -- Seed of the world being played
     uiReloads = -1,          -- gameui.reloadCount() when our Lua-set text was last filled in
@@ -208,12 +212,67 @@ local function handleSettingsEvent(e)
 end
 
 -- ---------------------------------------------------------------------------------------
--- New world screen (ui/new_world.rml)
+-- Worlds screen (ui/worlds.rml) and New world screen (ui/new_world.rml)
 -- ---------------------------------------------------------------------------------------
+-- Worlds are saved by the engine (worlds.*, docs/saves.md): the changed chunks plus a
+-- world.json with our "game" table (Shardfall.saveData() in main.lua).
+local AUTOSAVE_SECONDS = 180
+
+local function playTimeText(seconds)
+    local minutes = math.floor((seconds or 0) / 60)
+    if minutes < 1 then return i18n.t("worlds.new_one") end
+    if minutes < 60 then return i18n.t("worlds.minutes", minutes) end
+    return i18n.t("worlds.hours", minutes // 60, minutes % 60)
+end
+
+local function worldInfoText()
+    local w = worlds.current()
+    return w and i18n.t("newWorld.worldInfo", w.name, w.seed) or ""
+end
+
+-- Saves the open world (chunks on a worker thread, world.json now). Returns true if saved.
+function Frontend.saveWorld()
+    if not worlds.current() then return false end
+    local ok, err = worlds.save(Shardfall.saveData())
+    if not ok then sage.log("[Shardfall] Saving failed: " .. tostring(err)) end
+    Frontend.autosaveTime = 0.0
+    return ok
+end
+
+local function closeWorld()
+    if worlds.current() then
+        Frontend.saveWorld()
+        worlds.close()
+    end
+end
+
+local pendingDelete = nil -- World id whose Delete button was pressed once ("Delete?")
+
+local function buildWorldList()
+    local doc = Frontend.docs.worlds
+    local rows = {}
+    local list = worlds.list()
+    for i, w in ipairs(list) do
+        local confirm = pendingDelete == w.id
+        rows[#rows + 1] = string.format(
+            '<div class="entry"><button class="world" id="w%d" data-action="open:%s"><span class="name">%s</span>' ..
+            '<span class="details">%s</span></button><button class="secondary delete%s" id="d%d" data-action="delete:%s">%s</button></div>',
+            i, esc(w.id), esc(w.name), esc(i18n.t("worlds.details", w.seed, playTimeText(w.playSeconds))),
+            confirm and " confirm" or "", i, esc(w.id), esc(i18n.t(confirm and "worlds.confirmDelete" or "worlds.delete")))
+    end
+    gameui.setRml(doc, "list", table.concat(rows))
+    gameui.setClass(doc, "empty", "show", #list == 0)
+    -- Rebuilding replaced the buttons: keep keyboard/gamepad focus on the pending "Delete?".
+    for i, w in ipairs(list) do
+        if pendingDelete == w.id then gameui.focus(doc, "d" .. i) end
+    end
+    return #list
+end
+
 local function openNewWorld()
     Frontend.newWorldOpen = true
+    gameui.setValue(Frontend.docs.newWorld, "name", i18n.t("newWorld.defaultName"))
     gameui.setValue(Frontend.docs.newWorld, "seed", "")
-    gameui.setStyle(Frontend.docs.newWorld, "continue", "display", Frontend.hasWorld and "block" or "none")
     gameui.show(Frontend.docs.newWorld, true)
 end
 
@@ -222,33 +281,104 @@ local function closeNewWorld()
     gameui.hide(Frontend.docs.newWorld)
 end
 
--- Generates the world for a seed (the text a player typed; empty = random) and starts
--- loading it. Also handy from tools: run_lua { code = "Frontend.createWorld('Aethel')" }.
-function Frontend.createWorld(seedText)
+local function openWorlds()
+    pendingDelete = nil
+    if buildWorldList() == 0 then -- Nothing to choose from yet: straight to New world
+        openNewWorld()
+        return
+    end
+    Frontend.worldsOpen = true
+    gameui.show(Frontend.docs.worlds, true)
+    gameui.focus(Frontend.docs.worlds, "w1") -- The most recently played world
+end
+
+local function closeWorlds()
+    Frontend.worldsOpen = false
+    gameui.hide(Frontend.docs.worlds)
+end
+
+-- Creates a saved world (seed = the text a player typed; empty = random) and starts loading
+-- it. Also handy from tools: run_lua { code = "Frontend.createWorld('Aethel', 'Test')" }.
+function Frontend.createWorld(seedText, name)
     seedText = tostring(seedText or ""):match("^%s*(.-)%s*$")
+    name = tostring(name or ""):match("^%s*(.-)%s*$")
+    if name == "" then name = i18n.t("newWorld.defaultName") end
     local seed = seedText ~= "" and seedText or math.random(1, 2147483646)
-    local used, err = voxel.newWorld(seed)
-    if not used then
+    closeWorld()
+    local info, err = worlds.create(name, seed)
+    if not info then
         sage.log("[Shardfall] Could not create the world: " .. tostring(err))
         return false
     end
-    Frontend.seed = math.floor(used)
+    Frontend.seed = info.seed
     Frontend.hasWorld = true
-    Shardfall.resetForNewWorld()
+    Shardfall.resetForNewWorld(nil)
     closeNewWorld()
+    closeWorlds()
     Frontend.setState("loading")
     return true
+end
+
+-- Opens a saved world and puts the player back where they left it.
+function Frontend.openWorld(id)
+    closeWorld()
+    local info, err = worlds.open(id)
+    if not info then
+        sage.log("[Shardfall] Could not open world " .. tostring(id) .. ": " .. tostring(err))
+        return false
+    end
+    Frontend.seed = info.seed
+    Frontend.hasWorld = true
+    Shardfall.resetForNewWorld(info.game)
+    closeWorlds()
+    Frontend.setState("loading")
+    return true
+end
+
+local function handleWorldsEvent(e)
+    if e.type ~= "click" then return end
+    local a = e.action
+    if a == "back" then click(); closeWorlds(); return end
+    if a == "new_world" then click(); closeWorlds(); openNewWorld(); return end
+    local id = a:match("^open:(.+)$")
+    if id then click(); Frontend.openWorld(id); return end
+    id = a:match("^delete:(.+)$")
+    if id then
+        click()
+        if pendingDelete == id then -- Second press: really delete
+            pendingDelete = nil
+            worlds.delete(id)
+            if buildWorldList() == 0 then closeWorlds(); openNewWorld() end
+        else
+            pendingDelete = id
+            buildWorldList()
+        end
+    end
 end
 
 local function handleNewWorldEvent(e)
     if e.type ~= "click" then return end
     local a = e.action
-    if a == "back" then click(); closeNewWorld()
+    local d = Frontend.docs.newWorld
+    if a == "back" then
+        click()
+        closeNewWorld()
+        if #worlds.list() > 0 then openWorlds() end
     elseif a == "random_seed" then
         click()
-        gameui.setValue(Frontend.docs.newWorld, "seed", tostring(math.random(1, 2147483646)))
-    elseif a == "create" then click(); Frontend.createWorld(gameui.getValue(Frontend.docs.newWorld, "seed"))
-    elseif a == "continue" then click(); closeNewWorld(); Frontend.setState("loading")
+        gameui.setValue(d, "seed", tostring(math.random(1, 2147483646)))
+    elseif a == "create" then
+        click()
+        Frontend.createWorld(gameui.getValue(d, "seed"), gameui.getValue(d, "name"))
+    end
+end
+
+-- Autosave every few minutes while playing.
+local function updateAutosave(dt)
+    if Frontend.state ~= "playing" or not worlds.current() then return end
+    Frontend.autosaveTime = Frontend.autosaveTime + dt
+    if Frontend.autosaveTime >= AUTOSAVE_SECONDS and Frontend.saveWorld() then
+        Shardfall.say(i18n.t("toast.saved"))
     end
 end
 
@@ -257,9 +387,9 @@ end
 local function refreshScriptText()
     local d = Frontend.docs
     if Frontend.settingsOpen then Frontend.buildSettings() end
+    if Frontend.worldsOpen then buildWorldList() end
     gameui.setText(d.loading, "tip", tip(Frontend.tipIndex))
-    gameui.setText(d.pause, "seedinfo", Frontend.seed and i18n.t("newWorld.seedUsed", Frontend.seed) or "")
-    gameui.setStyle(d.newWorld, "continue", "display", Frontend.hasWorld and "block" or "none")
+    gameui.setText(d.pause, "seedinfo", worldInfoText())
 end
 
 -- ---------------------------------------------------------------------------------------
@@ -276,8 +406,53 @@ function Frontend.init()
     Frontend.docs.loading = gameui.open(UI .. "loading.rml")
     Frontend.docs.settings = gameui.open(UI .. "settings.rml")
     Frontend.docs.newWorld = gameui.open(UI .. "new_world.rml")
+    Frontend.docs.worlds = gameui.open(UI .. "worlds.rml")
+    Frontend.docs.splash = gameui.open(UI .. "splash.rml")
     Frontend.uiReloads = gameui.reloadCount()
-    Frontend.setState("menu")
+    -- Measured runs (--benchmark, --smoke-test, --screenshot) go straight to the menu.
+    if sage.isMeasuring() then
+        Frontend.setState("menu")
+    else
+        Frontend.state = "splash"
+        Frontend.splashing = true
+        Frontend.splashTime = 0.0
+        gameui.show(Frontend.docs.splash, true)
+    end
+end
+
+-- Splash: the parts appear one after another, then it fades out over the main menu.
+-- Any key, click or gamepad button skips straight to the fade.
+local SPLASH_REVEAL = { { 0.15, "engine" }, { 0.45, "presents" }, { 0.85, "title" }, { 1.25, "line" } }
+local SPLASH_FADE, SPLASH_END = 3.2, 3.7
+
+local function updateSplash(dt)
+    local d = Frontend.docs
+    local before = Frontend.splashTime
+    Frontend.splashTime = Frontend.splashTime + dt
+    local t = Frontend.splashTime
+    for _, step in ipairs(SPLASH_REVEAL) do
+        if before < step[1] and t >= step[1] then gameui.setClass(d.splash, step[2], "on", true) end
+    end
+    local skip = input.wasKeyPressed("Escape") or input.wasKeyPressed("Enter") or input.wasKeyPressed("Space")
+        or input.wasMousePressed("Left") or input.wasGamepadPressed("A") or input.wasGamepadPressed("Start")
+    for _, e in ipairs(gameui.events()) do
+        if e.action == "skip" then skip = true end
+    end
+    if skip and t < SPLASH_FADE then
+        Frontend.splashTime = SPLASH_FADE
+        t = SPLASH_FADE
+        before = SPLASH_FADE - 0.001
+    end
+    if before < SPLASH_FADE and t >= SPLASH_FADE then
+        -- The menu (and its camera flight) starts under the fading splash.
+        Frontend.setState("menu")
+        gameui.show(d.splash, true) -- Back on top of the menu
+        gameui.setClass(d.splash, "splash", "out", true)
+    end
+    if t >= SPLASH_END then
+        gameui.hide(d.splash)
+        Frontend.splashing = false
+    end
 end
 
 function Frontend.setState(state)
@@ -287,6 +462,7 @@ function Frontend.setState(state)
     for _, doc in pairs({ d.menu, d.pause, d.loading }) do gameui.hide(doc) end
     if Frontend.settingsOpen then closeSettings() end
     if Frontend.newWorldOpen then closeNewWorld() end
+    if Frontend.worldsOpen then closeWorlds() end
     if state == "menu" then
         gameui.show(d.menu)
         input.setMouseLocked(false)
@@ -297,7 +473,7 @@ function Frontend.setState(state)
         gameui.show(d.loading)
         input.setMouseLocked(false)
     elseif state == "paused" then
-        gameui.setText(d.pause, "seedinfo", Frontend.seed and i18n.t("newWorld.seedUsed", Frontend.seed) or "")
+        gameui.setText(d.pause, "seedinfo", worldInfoText())
         gameui.show(d.pause, true)
         input.setMouseLocked(false)
     elseif state == "playing" then
@@ -338,6 +514,10 @@ end
 -- Handles menu clicks and Escape. Returns nothing; changes Frontend.state.
 function Frontend.update(dt)
     if not Frontend.docs.menu then return end
+    if Frontend.splashing then
+        updateSplash(dt)
+        return
+    end
 
     -- Documents reloaded (language changed, or an .rml file was saved)? Refill our text.
     local reloads = gameui.reloadCount()
@@ -345,6 +525,8 @@ function Frontend.update(dt)
         Frontend.uiReloads = reloads
         refreshScriptText()
     end
+
+    updateAutosave(dt)
 
     -- Finished a key capture? Refresh the controls list. (The Escape that cancels a capture
     -- must not also close the settings screen, hence captureEnded.)
@@ -363,25 +545,32 @@ function Frontend.update(dt)
             handleSettingsEvent(e)
         elseif Frontend.newWorldOpen and e.doc == Frontend.docs.newWorld then
             handleNewWorldEvent(e)
+        elseif Frontend.worldsOpen and e.doc == Frontend.docs.worlds then
+            handleWorldsEvent(e)
         elseif e.type == "click" then
             local a = e.action
-            if a == "play" then click(); openNewWorld()
+            if a == "play" then click(); openWorlds()
             elseif a == "settings" then click(); openSettings()
             elseif a == "credits" then click(); gameui.setClass(Frontend.docs.menu, "credits", "open", true)
             elseif a == "close_credits" then click(); gameui.setClass(Frontend.docs.menu, "credits", "open", false)
             elseif a == "resume" then click(); Frontend.setState("playing")
-            elseif a == "quit_to_menu" then click(); Frontend.setState("menu")
-            elseif a == "quit" then sage.quit()
+            elseif a == "quit_to_menu" then click(); closeWorld(); Frontend.setState("menu")
+            elseif a == "quit" then closeWorld(); sage.quit()
             end
         end
     end
 
     -- Escape, or Start / B on a gamepad (B only goes "back" inside menus).
     local back = input.wasKeyPressed("Escape") or input.wasGamepadPressed("Start")
-        or (input.wasGamepadPressed("B") and (Frontend.settingsOpen or Frontend.newWorldOpen or Frontend.state == "paused"))
+        or (input.wasGamepadPressed("B") and (Frontend.settingsOpen or Frontend.newWorldOpen or Frontend.worldsOpen
+            or Frontend.state == "paused"))
     if back and not input.isRebinding() and not captureEnded then
         if Frontend.settingsOpen then click(); closeSettings()
-        elseif Frontend.newWorldOpen then click(); closeNewWorld()
+        elseif Frontend.newWorldOpen then
+            click()
+            closeNewWorld()
+            if #worlds.list() > 0 then openWorlds() end
+        elseif Frontend.worldsOpen then click(); closeWorlds()
         elseif Frontend.state == "playing" then click(); Frontend.setState("paused")
         elseif Frontend.state == "paused" then click(); Frontend.setState("playing")
         elseif Frontend.state == "menu" then gameui.setClass(Frontend.docs.menu, "credits", "open", false)

@@ -1,6 +1,6 @@
 # 0006 — Custom voxel collision and compressed region-file saves
 
-* **Status:** Accepted
+* **Status:** Accepted. Saves implemented in M3 ([docs/saves.md](../saves.md), [KB 037](../knowledge-base/037-region-file-saves.md)). Chunk payloads store block **names** instead of ids, so changes to the block registry never corrupt a save.
 * **Date:** 2026-11-29
 * **Milestone:** M1 (collision), M3 (saves)
 

@@ -23,6 +23,7 @@ uniform sampler2DArray uBlockNormals;  // <name>_n.png normal maps (flat where m
 uniform float uNormalStrength;         // 0 = ignore normal maps, 1 = as authored
 uniform float uBevelStrength;   // Global multiplier (graphics setting), 0 = flat
 uniform float uWetness;
+uniform vec4 uHighlight;        // xyz = block to outline (block coords), w = 1 if any (voxel.setHighlight)
 
 #include "voxel_common.glsl"
 #include "lighting.glsl"
@@ -122,6 +123,16 @@ void main() {
     vec3 color = ambient * ao + directSun * mix(0.65, 1.0, ao) + emissive;
     color += pointLightContribution(vWorldPos, N, V, albedo, metal, rough, F0) * mix(0.5, 1.0, ao);
     color = applyAtmosphericFog(color, vWorldPos, V, L);
+
+    // Outline of the highlighted block (the one under the crosshair). The face belongs to the
+    // block just behind it, so step half a block-epsilon against the normal to find it. The
+    // line keeps a constant width in pixels at any distance.
+    if (uHighlight.w > 0.5 && all(equal(floor(bp - Nf * 0.01), uHighlight.xyz))) {
+        float edge = min(min(local.x, 1.0 - local.x), min(local.y, 1.0 - local.y));
+        float width = max(pixelSize * 2.0, 0.014);
+        float line = 1.0 - smoothstep(width * 0.5, width * 1.4, edge);
+        color = mix(color * 1.08, vec3(0.02, 0.02, 0.025), line * 0.85);
+    }
 
     float reflectivity = clamp((1.0 - rough) * 0.10, 0.0, 1.0);
     FragColor = vec4(clamp(color, vec3(0.0), vec3(48.0)), reflectivity);

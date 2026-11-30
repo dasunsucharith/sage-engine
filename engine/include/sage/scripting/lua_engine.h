@@ -26,6 +26,8 @@ struct LuaHostCallbacks {
     std::function<bool()> isUiCapturingMouse;
     std::function<void(bool)> setMouseLocked;    // Hide the cursor and report raw mouse motion (mouse look)
     std::function<bool()> isMouseLocked;
+    // True for --benchmark, --smoke-test and --screenshot runs (sage.isMeasuring()).
+    std::function<bool()> isMeasuring;
 };
 
 // FiveM-style Lua scripting runtime powered by Lua 5.4 + sol2.
@@ -54,6 +56,8 @@ public:
     // Translated strings (i18n.* in Lua). Every reload starts from `engineLangFolder`
     // (assets/lang), then adds each resource's "lang" folder from its manifest.
     void setLocalization(Localization* localization, const std::filesystem::path& engineLangFolder);
+    // Where worlds.* keeps saved worlds (docs/saves.md).
+    void setWorldsFolder(const std::filesystem::path& folder);
     bool reloadAll();
     void tick(double dt);
     void renderUI();

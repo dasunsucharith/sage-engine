@@ -1,0 +1,33 @@
+<rml>
+<head>
+    <title>Shardfall: Worlds</title>
+    <link type="text/rcss" href="shardfall.rcss"/>
+    <style>
+        body { background-color: #05080ec8; }
+        #box { position: absolute; left: 50%; top: 50%; width: 760dp; height: 640dp; margin-left: -380dp; margin-top: -320dp; display: flex; flex-direction: column; }
+        #list { flex: 1; overflow-y: auto; padding-right: 8dp; }
+        .entry { display: flex; flex-direction: row; align-items: center; margin-bottom: 8dp; }
+        .entry button.world { flex: 1; margin: 0 8dp 0 0; width: auto; }
+        .entry button.world .name { display: block; font-size: 22dp; }
+        .entry button.world .details { display: block; font-size: 14dp; font-weight: normal; color: #9e978a; margin-top: 3dp; }
+        .entry button.delete { width: 120dp; margin: 0; font-size: 15dp; font-weight: normal; text-align: center; }
+        .entry button.delete.confirm { background-color: #b0402a99; color: #fff3ea; }
+        #empty { color: #9e978a; padding: 20dp 6dp; display: none; }
+        #empty.show { display: block; }
+        #bottom { display: flex; flex-direction: row; justify-content: space-between; align-items: center; margin-top: 16dp; padding-top: 14dp; border-top: 1dp #ffffff22; }
+        #bottom button { width: auto; margin: 0; }
+    </style>
+</head>
+<body>
+    <!-- Driven by resources/shardfall/frontend.lua: rows come from worlds.list(). -->
+    <div id="box" class="panel">
+        <h2>@{worlds.title}</h2>
+        <div id="list"></div>
+        <div id="empty">@{worlds.empty}</div>
+        <div id="bottom">
+            <button class="secondary" data-action="back">@{worlds.back}</button>
+            <button data-action="new_world" autofocus>@{worlds.new}</button>
+        </div>
+    </div>
+</body>
+</rml>

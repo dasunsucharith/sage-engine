@@ -28,7 +28,7 @@ Performance targets are for the reference laptop (RTX 5050 laptop GPU, 1080p, Re
 
 ## M2 — Frontend, menus and settings
 
-> **Status: in progress.** Done: RmlUi integration with hot reload and Lua events, settings registry + `settings.json` + presets + command-line overrides, volume buses, live display mode/VSync/resolution/render distance, frame-rate limit, input action map with rebinding, **gamepad** (actions, analog sticks, menu navigation), **translation files** (English + Spanish), main menu over a live world, **create-world screen with seed**, settings screen (generated), pause and loading screens, **RmlUi HUD**, AI menu testing (`include_ui`, `send_input` with keys, mouse and a virtual gamepad). Also: 64 px textures with normal maps and a streaming fix (chunks that never got a mesh). Remaining: the world list (needs M3 saves), a splash screen, screenshots at 720p/1440p, and measuring UI cost against the < 0.5 ms target in a Release `--benchmark`. See [KB 035](knowledge-base/035-settings-input-actions-and-game-ui.md) and [KB 036](knowledge-base/036-gamepads-translations-and-new-worlds.md).
+> **Status: done (engine, game, docs, proof)** except the world list, which needs saves and moves to M3. Delivered: RmlUi menus and HUD with hot reload and Lua events, settings registry + `settings.json` + presets + command-line overrides, volume buses, live display mode/VSync/resolution/render distance, frame-rate limit, rebindable input actions, **gamepad** (actions, analog sticks, menu navigation), **translation files** (English + Spanish, hot reload), **splash → main menu → new world (seed) → loading → playing → paused**, a generated settings screen, an outline on the targeted block (moved from M1). Separate server/client script states (also from M1) move to M8, where networking needs them; block edits already go through validated requests. **Proof:** 50 headless tests; end-to-end runs through the MCP bridge (17 mouse/keyboard, 10 gamepad-only, 18 translation checks); screenshots at 1280×720, 1920×1080 and 2560×1440 (Spanish, the longest text); UI cost **0.11 ms CPU per frame** in the menu (Release `--benchmark`, two runs) and in game (live snapshot), target < 0.5 ms. See [KB 035](knowledge-base/035-settings-input-actions-and-game-ui.md) and [KB 036](knowledge-base/036-gamepads-translations-and-new-worlds.md).
 
 *Goal: the game boots into a polished main menu and every setting works.*
 
@@ -40,6 +40,8 @@ Performance targets are for the reference laptop (RTX 5050 laptop GPU, 1080p, Re
 | Proof | Tests: settings load/save/invalid values/CLI override, action map conflicts · UI < 0.5 ms CPU per frame · screenshots at 720p/1080p/1440p · keyboard-only and gamepad-only navigation |
 
 ## M3 — World generation, streaming, lighting and saves
+
+> **Status: in progress.** Done: region-file saves with zstd (changed chunks only, block names in chunks, crash-safe writes, background saving, `worlds.*` in Lua) and world create/load/delete wired to real saves in Shardfall, including the world list moved from M2. See [docs/saves.md](saves.md) and [KB 037](knowledge-base/037-region-file-saves.md).
 
 *Goal: an endless, beautiful procedural world that streams smoothly and saves.*
 

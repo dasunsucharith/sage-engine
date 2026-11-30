@@ -19,12 +19,14 @@
 #include "sage/voxel/block_registry.h"
 #include "sage/voxel/chunk.h"
 #include "sage/voxel/chunk_mesher.h"
+#include "sage/voxel/chunk_store.h"
 #include "sage/voxel/voxel_generator.h"
 
 #include <atomic>
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -163,13 +165,33 @@ public:
     // True if the chunk is loaded and its current blocks have a mesh with geometry.
     bool chunkHasMesh(const ChunkCoord& c) const;
 
+    // The block a game wants outlined, usually the one under the crosshair. The voxel
+    // shader draws the outline on the block's visible faces (depth-correct, no extra pass).
+    void setHighlight(std::optional<BlockPos> block) { m_highlight = block; }
+    const std::optional<BlockPos>& highlight() const { return m_highlight; }
+
+    // ---- Saving (ADR 0006, docs/saves.md) ----
+    // With a store, chunks are loaded from it before being generated, and chunks a player
+    // changed are kept: staged when they unload, written by saveChanges(), and flushed
+    // when the world is destroyed. Set it before the first update().
+    void setStore(std::shared_ptr<ChunkStore> store) { m_store = std::move(store); }
+    ChunkStore* store() const { return m_store.get(); }
+    // Stages every changed loaded chunk, then writes them on a worker thread. Returns how
+    // many chunks were staged. waitForSave() blocks until the write finished.
+    std::size_t saveChanges();
+    bool isSaving() const { return m_savesInFlight.load() > 0; }
+    void waitForSave() const;
+    std::size_t changedChunkCount() const;
+
 private:
+    std::optional<BlockPos> m_highlight;
     struct Slot {
         std::unique_ptr<Chunk> chunk;   // null while generating
         bool generating = false;
         bool meshDirty = false;
         bool meshInFlight = false;
         bool hasGeometry = false;
+        bool changed = false;           // Edited since it was loaded/saved (needs saving)
         std::uint32_t meshedRevision = 0;
         std::size_t quads = 0;
     };
@@ -203,6 +225,8 @@ private:
 
     std::shared_ptr<const BlockRegistry> m_registry;
     std::unique_ptr<VoxelGenerator> m_generator;
+    std::shared_ptr<ChunkStore> m_store;
+    std::atomic<int> m_savesInFlight{0};
     VoxelMeshTable m_meshTable;
     VoxelWorldConfig m_config;
     JobSystem* m_jobs = nullptr;

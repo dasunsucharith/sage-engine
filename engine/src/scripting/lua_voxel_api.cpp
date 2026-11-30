@@ -242,6 +242,14 @@ void bindVoxelLuaApi(sol::state& state, std::function<World*()> getWorld) {
     // --- Physics-style queries (metres) ---
     // Returns nil on a miss, else a table { x, y, z (block), nx, ny, nz (face normal),
     // px, py, pz (block in front of the face, where a placed block goes), distance, id, name }.
+    // voxel.setHighlight(bx, by, bz): outline this block (e.g. the raycast hit under the
+    // crosshair). voxel.setHighlight() or voxel.setHighlight(nil) removes the outline.
+    t.set_function("setHighlight", [voxels](sol::optional<int> bx, sol::optional<int> by, sol::optional<int> bz) {
+        VoxelWorld* v = voxels();
+        if (!v) return;
+        if (bx && by && bz) v->setHighlight(BlockPos{*bx, *by, *bz});
+        else v->setHighlight(std::nullopt);
+    });
     t.set_function("raycast", [voxels](sol::this_state ts, float ox, float oy, float oz, float dx, float dy, float dz,
                                        sol::optional<float> maxDist) -> sol::object {
         VoxelWorld* v = voxels();

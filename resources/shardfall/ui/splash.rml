@@ -1,0 +1,35 @@
+<rml>
+<head>
+    <title>Shardfall: Splash</title>
+    <link type="text/rcss" href="shardfall.rcss"/>
+    <style>
+        body { background-color: transparent; }
+        /* The whole screen is one target: a click anywhere skips (frontend.lua). */
+        #splash { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background-color: #05070c; text-align: center; opacity: 1; transition: opacity 0.45s linear-in-out; }
+        #splash.out { opacity: 0; }
+        #stack { position: absolute; left: 0; right: 0; top: 50%; margin-top: -110dp; }
+        /* frontend.lua adds the class "on" to each part in turn (a timed reveal). */
+        .part { opacity: 0; transform: translateY(14dp); transition: opacity transform 0.9s cubic-out; }
+        .part.on { opacity: 1; transform: translateY(0dp); }
+        /* An element with its own opacity doesn't fade with its parent: fade the parts too. */
+        #splash.out .part { opacity: 0; transition: opacity 0.4s linear-in-out; }
+        #engine { font-size: 18dp; letter-spacing: 9dp; color: #9e978a; }
+        #presents { font-size: 15dp; letter-spacing: 4dp; color: #6f695e; margin-top: 8dp; }
+        #title { font-size: 96dp; font-weight: bold; letter-spacing: 16dp; color: #f6efe0; margin-top: 34dp; }
+        #line { width: 0dp; height: 2dp; margin: 18dp auto 0 auto; background-color: #e7c068; transition: width 1.0s cubic-out; }
+        #line.on { width: 360dp; }
+        #skip { position: absolute; left: 0; right: 0; bottom: 40dp; font-size: 14dp; color: #5d584f; letter-spacing: 2dp; }
+    </style>
+</head>
+<body>
+    <div id="splash" data-action="skip">
+        <div id="stack">
+            <div id="engine" class="part">@{splash.engine}</div>
+            <div id="presents" class="part">@{splash.presents}</div>
+            <div id="title" class="part">SHARDFALL</div>
+            <div id="line"></div>
+        </div>
+        <div id="skip">@{splash.skip}</div>
+    </div>
+</body>
+</rml>

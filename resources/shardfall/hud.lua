@@ -62,6 +62,13 @@ end
 
 -- state = { hotbar, selected, target (raycast or nil), showLabel, toast, toastTime, debugLines or nil }
 function Hud.update(state)
+    -- Outline the block under the crosshair (drawn by the engine's voxel shader).
+    local t = state.target
+    local key = t and (t.x .. "," .. t.y .. "," .. t.z) or ""
+    if Hud.last.highlight ~= key then
+        Hud.last.highlight = key
+        if t then voxel.setHighlight(t.x, t.y, t.z) else voxel.setHighlight() end
+    end
     if not Hud.doc or not Hud.shown then return end
     -- The page reloaded (language change, or ui/hud.rml saved): build the hotbar again and
     -- forget what we think is on screen.

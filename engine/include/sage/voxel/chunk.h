@@ -46,6 +46,10 @@ public:
     void serialize(std::vector<std::uint8_t>& out) const;
     // Returns false on malformed input (the storage is left unchanged). `consumed` = bytes read.
     bool deserialize(const std::uint8_t* data, std::size_t size, std::size_t& consumed);
+    // Replaces palette entry i with newIds[i] (same length as palette()). Saves store block
+    // NAMES, so a loaded chunk's ids are translated to the current registry this way.
+    // Duplicate ids are allowed (get() still works); compact() merges them.
+    bool remapPalette(const std::vector<BlockId>& newIds);
 
 private:
     int paletteIndexOf(BlockId id) const;
